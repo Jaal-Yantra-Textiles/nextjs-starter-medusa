@@ -5,9 +5,11 @@ name: Deploy standby origin (Cloudflare Containers)
 # architecture) on a native x86 runner and deploys the Worker + container.
 #
 # Secrets (repo settings):
-#   CLOUDFLARE_API_TOKEN   Workers Scripts:Edit, Containers:Edit, Workers
-#                          Routes / zone DNS for sf-standby.jaalyantra.com
-#   CLOUDFLARE_ACCOUNT_ID  c9b8b538…
+#   CLOUDFLARE_API_TOKEN   account 9719d38e (cloudflare@jaalyantra.com):
+#                          "Edit Cloudflare Workers" template + Account >
+#                          Containers:Edit; zone cicilabel.com for the
+#                          sf-standby.cicilabel.com custom domain
+#   CLOUDFLARE_ACCOUNT_ID  9719d38e64dffe8fd6982afb3a7b25f6
 #   ORIGIN_PROXY_SECRET, REVALIDATE_SECRET, STOREFRONT_REVALIDATE_SECRET
 #                          same values as the AWS box (SSM /jyt/sf-origin/*)
 
