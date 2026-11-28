@@ -29,6 +29,9 @@ importers:
       '@stripe/stripe-js':
         specifier: ^8.2.0
         version: 8.11.0
+      '@vercel/global-config':
+        specifier: 1.5.1
+        version: 1.5.1(next@16.4.6(@babel/core@7.29.0)(@types/node@17.0.21)(react-dom@19.2.9(react@19.2.9))(react@19.2.9))
       lodash:
         specifier: ^4.17.21
         version: 4.18.1
@@ -1713,6 +1716,21 @@ packages:
     resolution: {integrity: sha512-lrW200hZdbfRtztbygyaq/6jP6AKE8qQN2KvPcJ+x7wiD038YtnYtZ82IMNJ69GJibV7bwL3y9FgK+5w/pYt6g==}
     cpu: [x64]
     os: [win32]
+
+  '@vercel/global-config-fs@0.1.0':
+    resolution: {integrity: sha512-xxMUwf96H/qKTA4Az+uh3xlVWkwnN3z400P5gex0uUsU8pe99njopYVyKVoUTfu8gN9xbHqaigWaIBr1+lufMg==}
+
+  '@vercel/global-config@1.5.1':
+    resolution: {integrity: sha512-PUJaoyMGuSLdKnBgYIqeH1i6U3G+5noLvvJLqI8IPP5+P0b2Q5EcBBraFRh6ctNY/yTpb40klyLYyE3X0OPmKQ==}
+    engines: {node: '>=14.6'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.7.0
+      next: '>=1'
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      next:
+        optional: true
 
   '@webassemblyjs/ast@1.14.1':
     resolution: {integrity: sha512-nuBEDgQfm1ccRp/8bCQrx1frohyufl4JlbMMZ4P1wpeOfDhF6FQkxZJ1b/e+PLwr6X1Nhw6OLme5usuBWYBvuQ==}
@@ -5234,6 +5252,14 @@ snapshots:
 
   '@unrs/resolver-binding-win32-x64-msvc@1.11.1':
     optional: true
+
+  '@vercel/global-config-fs@0.1.0': {}
+
+  '@vercel/global-config@1.5.1(next@16.4.6(@babel/core@7.29.0)(@types/node@17.0.21)(react-dom@19.2.9(react@19.2.9))(react@19.2.9))':
+    dependencies:
+      '@vercel/global-config-fs': 0.1.0
+    optionalDependencies:
+      next: 16.4.6(@babel/core@7.29.0)(@types/node@17.0.21)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
 
   '@webassemblyjs/ast@1.14.1':
     dependencies:
