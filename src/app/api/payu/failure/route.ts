@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { sdk } from "@lib/config"
 import { requestOrigin } from "@lib/util/request-host"
+import { publishableKeyForRequest } from "@lib/util/publishable-key-for-request"
 
 import { cookies as nextCookies } from "next/headers"
 
@@ -15,10 +16,14 @@ export async function POST(request: NextRequest) {
     `[PayU Failure] cart_id=${cartId} txnid=${txnid} error=${errorMsg}`
   )
 
+  const pubkey = await publishableKeyForRequest(request)
+  const pubkeyHeader: Record<string, string> = pubkey ? { "x-publishable-api-key": pubkey } : {}
+
   if (cartId) {
     try {
       await sdk.client.fetch("/store/payu/complete", {
         method: "POST",
+        headers: pubkeyHeader,
         body: {
           cart_id: cartId,
           payu_status: "failure",

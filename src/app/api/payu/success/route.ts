@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { sdk } from "@lib/config"
 import { requestOrigin } from "@lib/util/request-host"
+import { publishableKeyForRequest } from "@lib/util/publishable-key-for-request"
 
 import { cookies as nextCookies } from "next/headers"
 
@@ -45,6 +46,12 @@ export async function POST(request: NextRequest) {
     return failedRedirect(countryCode, "Payment was not successful", cartId, origin)
   }
 
+  const pubkey = await publishableKeyForRequest(request)
+  if (!pubkey) {
+    console.error(`[PayU Success] no publishable key for this host; cart_id=${cartId} txnid=${txnid}`)
+  }
+  const pubkeyHeader: Record<string, string> = pubkey ? { "x-publishable-api-key": pubkey } : {}
+
   try {
     const result = await sdk.client.fetch<{
       type: string
@@ -52,6 +59,9 @@ export async function POST(request: NextRequest) {
       error?: string
     }>("/store/payu/complete", {
       method: "POST",
+      // The middleware skips /api and the lax key cookie is not sent on
+      // PayU's cross-site POST, so the key is resolved here (order #182).
+      headers: pubkeyHeader,
       body: {
         cart_id: cartId,
         payu_status: status,
