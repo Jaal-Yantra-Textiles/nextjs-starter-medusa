@@ -310,7 +310,9 @@ function StyleCard({
       onClick={onToggle}
       disabled={disabled}
       aria-pressed={checked}
-      className={`text-left rounded-lg border-2 p-5 transition-colors ${
+      // `no-theme-radius`: a store theme with pill buttons turned these cards
+      // into ovals (Silau, 7 Dec). They are cards, not buttons, visually.
+      className={`no-theme-radius flex flex-col justify-start text-left rounded-lg border-2 p-5 transition-colors ${
         checked ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base hover:border-ui-border-strong"
       }`}
       data-testid="brief-style"
@@ -787,7 +789,7 @@ function OptionTabs({
                 role="tab"
                 aria-selected={on}
                 onClick={() => setActiveId(o.id)}
-                className={`px-5 py-3 text-left whitespace-nowrap border-b-2 -mb-px ${
+                className={`no-theme-radius px-5 py-3 text-left whitespace-nowrap border-b-2 -mb-px ${
                   on ? "border-ui-border-interactive text-ui-fg-base" : "border-transparent text-ui-fg-muted hover:text-ui-fg-base"
                 }`}
               >
@@ -818,7 +820,7 @@ function Progress({ current, onJump }: { current: number; onJump: (i: number) =>
     <ol className="flex gap-2 mb-8" data-testid="brief-progress">
       {STEPS.map((s, i) => (
         <li key={s.key} className="flex-1">
-          <button type="button" onClick={() => onJump(i)} disabled={i >= current} className="w-full text-left">
+          <button type="button" onClick={() => onJump(i)} disabled={i >= current} className="no-theme-radius w-full text-left">
             <span className={`block h-1.5 rounded-full ${i <= current ? "bg-ui-bg-interactive" : "bg-ui-border-base"}`} />
             <Text className={`text-small-regular mt-1 ${i === current ? "text-ui-fg-base" : "text-ui-fg-muted"}`}>
               {i + 1}. {s.label}
