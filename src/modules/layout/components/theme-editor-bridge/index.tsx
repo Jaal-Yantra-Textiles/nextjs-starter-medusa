@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useCallback, useRef } from "react"
+import { COLOR_TOKEN_MAP, applyAreaColorVars } from "@lib/util/theme-color"
 
 type ThemeEditorMessage =
   | { type: "THEME_EDITOR_INIT" }
@@ -46,6 +47,20 @@ export default function ThemeEditorBridge() {
     if (data.accent) root.style.setProperty("--theme-accent", data.accent as string)
     if (data.muted) root.style.setProperty("--theme-muted", data.muted as string)
     if (data.border) root.style.setProperty("--theme-border", data.border as string)
+    // Point Medusa UI's tokens at the colour too, so a colour that had no
+    // server-side mapping yet (first pick) still recolours the preview.
+    // Only when the store opts in — the editor sends the whole colors object,
+    // so a toggle-off arrives as apply_to_store: false and clears the preview.
+    const apply = data.apply_to_store === true
+    root.dataset.storeColors = apply ? "on" : "off"
+    for (const [key, tokens] of Object.entries(COLOR_TOKEN_MAP)) {
+      for (const token of tokens) {
+        if (apply && data[key]) root.style.setProperty(token, `var(--theme-${key})`)
+        else root.style.removeProperty(token)
+      }
+    }
+    document.body.style.backgroundColor = apply && data.background ? "var(--theme-background)" : ""
+    document.body.style.color = apply && data.text ? "var(--theme-text)" : ""
   }, [])
 
   const updateButtons = useCallback((data: Record<string, unknown>) => {
@@ -63,6 +78,17 @@ export default function ThemeEditorBridge() {
       "[data-theme-section='nav']"
     ) as HTMLElement | null
     if (!navSection) return
+
+    if ("background_color" in data || "text_color" in data) {
+      const header = navSection.querySelector("header") as HTMLElement | null
+      if (header) {
+        applyAreaColorVars(
+          header,
+          data.background_color as string | undefined,
+          data.text_color as string | undefined
+        )
+      }
+    }
 
     if (data.sticky !== undefined) {
       const isSticky = Boolean(data.sticky)
@@ -232,6 +258,19 @@ export default function ThemeEditorBridge() {
     if (data.newsletter_description !== undefined) {
       const d = document.querySelector("[data-theme-el='newsletter-description']")
       if (d) d.textContent = data.newsletter_description as string
+    }
+
+    if ("background_color" in data || "text_color" in data) {
+      const footer = document.querySelector(
+        "footer[data-theme-section='footer']"
+      ) as HTMLElement | null
+      if (footer) {
+        applyAreaColorVars(
+          footer,
+          data.background_color as string | undefined,
+          data.text_color as string | undefined
+        )
+      }
     }
   }, [])
 

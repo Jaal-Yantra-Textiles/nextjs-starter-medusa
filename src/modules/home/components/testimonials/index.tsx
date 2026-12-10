@@ -1,4 +1,5 @@
 import { WebsiteTheme } from "@lib/data/website"
+import { areaColorStyle } from "@lib/util/theme-color"
 
 export default function Testimonials({
   theme,
@@ -40,7 +41,11 @@ export default function Testimonials({
   if (!displayItems) return null
 
   return (
-    <div className="w-full bg-ui-bg-subtle" {...sectionAttrs}>
+    <div
+      className="w-full bg-ui-bg-subtle"
+      style={areaColorStyle(config?.background_color, config?.text_color)}
+      {...sectionAttrs}
+    >
       <div className="content-container py-12 small:py-20">
         <h2 className="text-2xl small:text-3xl font-semibold text-center text-ui-fg-base mb-10">
           {heading}
@@ -57,7 +62,7 @@ export default function Testimonials({
           {displayItems.map((item, i) => (
             <div
               key={i}
-              className="bg-white rounded-lg p-6 small:p-8 border border-ui-border-base"
+              className="bg-ui-bg-base rounded-lg p-6 small:p-8 border border-ui-border-base"
             >
               <svg
                 className="w-8 h-8 text-theme-primary/30 mb-4"

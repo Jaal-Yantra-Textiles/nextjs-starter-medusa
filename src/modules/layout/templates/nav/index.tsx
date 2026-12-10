@@ -8,6 +8,7 @@ import { STORE_NAME } from "@lib/constants"
 import { WebsiteTheme } from "@lib/data/website"
 import { MagnifyingGlass } from "@medusajs/icons"
 import { clx } from "@medusajs/ui"
+import { areaColorStyle } from "@lib/util/theme-color"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
 import SideMenu from "@modules/layout/components/side-menu"
@@ -41,9 +42,10 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
       <header
         className={clx(
           "relative h-16 mx-auto duration-200",
-          navStyle === "transparent" ? "" : "bg-white",
+          navStyle === "transparent" ? "" : "bg-ui-bg-base",
           navStyle === "bordered" && "border-b border-ui-border-base"
         )}
+        style={areaColorStyle(nav?.background_color, nav?.text_color)}
       >
         <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center justify-between w-full h-full text-small-regular">
           <div className="flex-1 basis-0 h-full flex items-center">

@@ -5,6 +5,7 @@ import { WebsiteTheme } from "@lib/data/website"
 import { Button, Heading, Input, Text, clx } from "@medusajs/ui"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { areaColorStyle } from "@lib/util/theme-color"
 
 // Pages seeded by seedDefaultPagesWorkflow on the backend. Rendering them
 // here keeps a working "Legal" column out of the box even if the partner
@@ -36,7 +37,11 @@ export default async function Footer({ theme }: { theme?: WebsiteTheme | null })
   }`
 
   return (
-    <footer className="border-t border-ui-border-base w-full" data-theme-section="footer">
+    <footer
+      className="border-t border-ui-border-base w-full"
+      data-theme-section="footer"
+      style={areaColorStyle(theme?.footer?.background_color, theme?.footer?.text_color)}
+    >
       <div className="content-container flex flex-col w-full">
         <section
           className={clx(
