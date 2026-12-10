@@ -1,4 +1,5 @@
 import { WebsiteTheme } from "@lib/data/website"
+import { areaColorStyle } from "@lib/util/theme-color"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 export default function TextWithImage({
@@ -63,7 +64,11 @@ export default function TextWithImage({
   )
 
   return (
-    <div className="w-full" {...sectionAttrs}>
+    <div
+      className="w-full"
+      style={areaColorStyle(config?.background_color, config?.text_color)}
+      {...sectionAttrs}
+    >
       <div className="content-container py-12 small:py-20">
         <div className="grid grid-cols-1 small:grid-cols-2 gap-8 small:gap-12 items-center">
           {layout === "image-left" ? (

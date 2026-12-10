@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { WebsiteTheme } from "@lib/data/website"
+import { areaColorStyle } from "@lib/util/theme-color"
 
 export default function Newsletter({
   theme,
@@ -24,7 +25,11 @@ export default function Newsletter({
   if (!config && !isThemeEditor) return null
 
   return (
-    <div className="w-full border-t border-ui-border-base" {...sectionAttrs}>
+    <div
+      className="w-full border-t border-ui-border-base"
+      style={areaColorStyle(config?.background_color, config?.text_color)}
+      {...sectionAttrs}
+    >
       <div className="content-container py-12 small:py-16">
         <div className="max-w-xl mx-auto text-center">
           <h2 className="text-2xl small:text-3xl font-semibold text-ui-fg-base mb-3">
@@ -80,7 +85,7 @@ function NewsletterForm({
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 max-w-sm px-4 py-3 border border-ui-border-base rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-theme-primary/20 focus:border-theme-primary"
+        className="flex-1 max-w-sm px-4 py-3 bg-ui-bg-base text-ui-fg-base border border-ui-border-base rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-theme-primary/20 focus:border-theme-primary"
         required
       />
       <button

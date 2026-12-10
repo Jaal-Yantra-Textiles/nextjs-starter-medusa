@@ -88,3 +88,97 @@ export function pickSubtitleColor(
   }
   return { className: "text-ui-fg-subtle" }
 }
+
+/**
+ * Colour an AREA of the page (header, footer, a home section) from a
+ * partner-picked background and optional text colour.
+ *
+ * Rather than recolouring each child, this re-points Medusa UI's own
+ * colour tokens (`--bg-base`, `--fg-base`, `--fg-subtle`, `--fg-muted`,
+ * `--border-base`) for the area. Every `text-ui-fg-*` / `border-ui-*`
+ * class inside then follows, with no per-component edits.
+ *
+ * - No valid bg and no valid text → `undefined` (area keeps the
+ *   store-wide colours).
+ * - Dark bg and no text override → white text, auto-picked like the banner.
+ * - Light bg and no text override → the store-wide text tokens stay.
+ */
+export function areaColorVars(
+  bg: string | undefined | null,
+  text?: string | undefined | null
+): Record<string, string> | undefined {
+  const hasBg = !!parseHex(bg)
+  const hasText = !!parseHex(text)
+  if (!hasBg && !hasText) return undefined
+
+  const vars: Record<string, string> = {}
+  if (hasBg) {
+    vars["background-color"] = bg!.trim()
+    vars["--bg-base"] = bg!.trim()
+  }
+  const fg = hasText ? text!.trim() : isDarkColor(bg) ? "#ffffff" : null
+  if (fg) {
+    vars["color"] = fg
+    vars["--fg-base"] = fg
+    vars["--fg-subtle"] = `color-mix(in srgb, ${fg} 78%, transparent)`
+    vars["--fg-muted"] = `color-mix(in srgb, ${fg} 62%, transparent)`
+    vars["--border-base"] = `color-mix(in srgb, ${fg} 18%, transparent)`
+  }
+  return vars
+}
+
+/** `areaColorVars` as a React `style` object (custom properties kept as-is). */
+export function areaColorStyle(
+  bg: string | undefined | null,
+  text?: string | undefined | null
+): Record<string, string> | undefined {
+  const vars = areaColorVars(bg, text)
+  if (!vars) return undefined
+  const style: Record<string, string> = {}
+  for (const [k, v] of Object.entries(vars)) {
+    style[k.startsWith("--") ? k : k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v
+  }
+  return style
+}
+
+const AREA_VAR_KEYS = [
+  "background-color",
+  "color",
+  "--bg-base",
+  "--fg-base",
+  "--fg-subtle",
+  "--fg-muted",
+  "--border-base",
+]
+
+/** Live-preview twin of `areaColorStyle`: (re)paint an element in place. */
+export function applyAreaColorVars(
+  el: HTMLElement,
+  bg: string | undefined | null,
+  text?: string | undefined | null
+) {
+  for (const k of AREA_VAR_KEYS) el.style.removeProperty(k)
+  const vars = areaColorVars(bg, text)
+  if (!vars) return
+  for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v)
+}
+
+/**
+ * Which Medusa UI tokens each theme colour drives, when the store has opted
+ * in with `colors.apply_to_store`. Exported so the editor bridge maps a
+ * newly-picked colour the same way during live preview.
+ *
+ * Opt-in, never default: until 2026-12 only `primary` reached the page, and
+ * live stores saved colours that would be unreadable if they all applied at
+ * once (Sharlho red-on-red, Woven Futures cream-on-white, GOF all black).
+ * `secondary` is deliberately unmapped — partners use it as a second brand
+ * colour (blue, orange), not as a soft section surface.
+ */
+export const COLOR_TOKEN_MAP = {
+  background: ["--bg-base"],
+  text: ["--fg-base"],
+  muted: ["--fg-subtle", "--fg-muted"],
+  border: ["--border-base"],
+  accent: ["--bg-highlight"],
+  primary: ["--fg-interactive", "--border-interactive", "--bg-interactive"],
+} as const

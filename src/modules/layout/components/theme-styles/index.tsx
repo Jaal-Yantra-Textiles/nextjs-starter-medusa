@@ -1,4 +1,5 @@
 import { WebsiteTheme } from "@lib/data/website"
+import { COLOR_TOKEN_MAP } from "@lib/util/theme-color"
 
 const DURATION_MAP: Record<string, string> = {
   fast: "0.3s",
@@ -21,6 +22,22 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
   if (colors?.muted) vars.push(`--theme-muted: ${colors.muted};`)
   if (colors?.border) vars.push(`--theme-border: ${colors.border};`)
 
+  // Re-point Medusa UI's colour tokens at the partner's picks. The storefront
+  // paints with `text-ui-fg-*` / `bg-ui-bg-*` / `border-ui-*` (hundreds of
+  // uses), so before this only `primary` ever reached the page — background,
+  // text, muted, border and accent were saved and ignored. Opt-in per store
+  // (`colors.apply_to_store`); see COLOR_TOKEN_MAP for why.
+  // Each token reads the --theme-* var, so the editor's live preview (which
+  // sets --theme-* on <html>) recolours the page without a reload.
+  // Scoped by `:root:not([data-store-colors="off"])` so the editor's preview
+  // can switch a server-written mapping off without a reload.
+  const applyToStore = colors?.apply_to_store === true
+  const tokenVars: string[] = []
+  for (const [key, tokens] of Object.entries(COLOR_TOKEN_MAP)) {
+    if (!applyToStore || !colors?.[key as keyof typeof COLOR_TOKEN_MAP]) continue
+    for (const token of tokens) tokenVars.push(`${token}: var(--theme-${key});`)
+  }
+
   // Typography
   if (typography?.font_family) vars.push(`--theme-font-family: ${typography.font_family}, sans-serif;`)
   if (typography?.heading_font_family) vars.push(`--theme-heading-font-family: ${typography.heading_font_family}, sans-serif;`)
@@ -39,6 +56,15 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
 
   // Build styles: CSS variables + typography rules
   const rules: string[] = [`:root { ${vars.join(" ")} }`]
+
+  if (tokenVars.length) {
+    rules.push(`:root:not([data-store-colors="off"]) { ${tokenVars.join(" ")} }`)
+  }
+  if (applyToStore && (colors?.background || colors?.text)) {
+    rules.push(
+      `:root:not([data-store-colors="off"]) body { ${colors.background ? "background-color: var(--theme-background);" : ""} ${colors.text ? "color: var(--theme-text);" : ""} }`
+    )
+  }
 
   if (typography?.font_family || typography?.base_font_size) {
     rules.push(`body { ${typography.font_family ? `font-family: var(--theme-font-family);` : ""} ${typography.base_font_size ? `font-size: var(--theme-base-font-size);` : ""} }`)
