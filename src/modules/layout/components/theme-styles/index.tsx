@@ -46,6 +46,13 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
   if (typography?.heading_font_family || typography?.heading_weight) {
     rules.push(`h1, h2, h3, h4, h5, h6 { ${typography.heading_font_family ? `font-family: var(--theme-heading-font-family);` : ""} ${typography.heading_weight ? `font-weight: var(--theme-heading-weight);` : ""} }`)
   }
+  // @medusajs/ui <Heading> stamps a `font-sans` class, which outranks the bare
+  // `h1` rule above — so the hero title (and product titles) stayed in the
+  // default font while every section heading took the theme's. Match the
+  // class's specificity for h1 only; h2 Headings are also used as subtitles.
+  if (typography?.heading_font_family) {
+    rules.push(`h1.font-sans { font-family: var(--theme-heading-font-family); }`)
+  }
   // Apply button radius to native buttons and link-buttons that opt in.
   // Components can opt out with the .no-theme-radius class on a per-button basis.
   if (buttons?.border_radius) {
