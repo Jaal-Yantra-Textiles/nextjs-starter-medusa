@@ -156,7 +156,7 @@ function StepRow({
             ) : (
               !exploring && <Text className="text-small-regular text-ui-fg-muted">Price: we'll confirm</Text>
             )}
-            {days ? <Text className="text-small-regular text-ui-fg-subtle">about {days} days</Text> : null}
+            {days ? <Text className="text-small-regular text-ui-fg-subtle">about {days} {days === 1 ? "day" : "days"}</Text> : null}
           </div>
         </div>
 

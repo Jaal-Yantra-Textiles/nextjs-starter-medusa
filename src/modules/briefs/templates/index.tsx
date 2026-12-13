@@ -777,8 +777,8 @@ function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quan
             <Text className="text-base-semi">≈ {range(e.per_piece_low, e.per_piece_high, e.currency_code)}</Text>
           </div>
           {qty && (
-            <div className="flex items-baseline justify-between gap-2 rounded-md bg-ui-bg-highlight px-3 py-2" data-testid="making-total">
-              <Text className="text-small-semi text-ui-fg-interactive">For your {qty}</Text>
+            <div className="flex flex-col gap-0.5 rounded-md bg-ui-bg-highlight px-3 py-2" data-testid="making-total">
+              <Text className="text-small-semi text-ui-fg-interactive">For your {qty} pieces</Text>
               <Text className="text-large-semi text-ui-fg-interactive">
                 ≈ {range(e.per_piece_low * qty + e.setup_total, e.per_piece_high * qty + e.setup_total, e.currency_code)}
               </Text>
