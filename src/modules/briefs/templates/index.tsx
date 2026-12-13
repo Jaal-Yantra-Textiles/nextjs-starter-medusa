@@ -229,20 +229,28 @@ function BriefPage({
       )}
 
       {screen === "making" && shown && (
-        <Panel
-          title="How your piece gets made"
-          lead="Each step, the workshop that does it, and what it adds. Extras you added are included; tap a dashed one to add it."
-        >
-          <PathGraph
-            option={shown}
-            leadName={brief.lead.name}
-            editable={editable && !pending}
-            onToggleStep={toggleStep}
-            onPickChoice={pickChoice}
-          />
-          <StoryBox option={shown} link={{ token, countryCode }} />
-          <TimelineBox option={shown} />
-          <EstimateBox option={shown} compact fxLine={fxLine} />
+        <Panel title="How your piece gets made" lead="Each step in the order the work happens, who does it, and what it adds to the price.">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+            <div className="flex flex-col gap-6 min-w-0">
+              <PathGraph
+                option={shown}
+                leadName={brief.lead.name}
+                editable={editable && !pending}
+                onToggleStep={toggleStep}
+                onPickChoice={pickChoice}
+              />
+              <StoryBox option={shown} link={{ token, countryCode }} />
+            </div>
+            {/* The totals stay in view while she adds or removes extras. */}
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-24" data-testid="making-summary">
+              <div className="rounded-lg border border-ui-border-base bg-ui-bg-base p-4 shadow-elevation-card-rest">
+                <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">Your piece</Text>
+                <Text className="text-base-semi mt-1">{shown.title}</Text>
+                <EstimateBox option={shown} compact fxLine={fxLine} />
+              </div>
+              <TimelineBox option={shown} />
+            </aside>
+          </div>
           <Nav pending={pending} back={() => go("details")} next={() => persist({}, "review")} nextLabel="Review" />
         </Panel>
       )}
