@@ -111,11 +111,19 @@ function BriefPage({
     setError(null)
     startTransition(async () => {
       const cleaned = Object.fromEntries(Object.entries(answersRef.current).map(([k, v]) => [k, v === "" ? null : v]))
-      const res = await saveBrief(token, countryCode, {
-        answers: cleaned,
-        selected_option_ids: Array.from(selectedRef.current),
-        ...extra,
-      })
+      // A failed request (offline, a proxy, a deploy mid-save) must show a
+      // message, never throw: a throw inside a transition takes the page down.
+      let res: Awaited<ReturnType<typeof saveBrief>>
+      try {
+        res = await saveBrief(token, countryCode, {
+          answers: cleaned,
+          selected_option_ids: Array.from(selectedRef.current),
+          ...extra,
+        })
+      } catch {
+        setError("Could not save just now. Check your connection and try again; nothing you chose is lost.")
+        return
+      }
       if (res.error || !res.brief) {
         setError(res.error ?? "Could not save. Please try again.")
         return

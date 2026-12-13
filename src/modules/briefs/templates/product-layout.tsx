@@ -1,6 +1,7 @@
 "use client"
 
-import { Button, Heading, Text } from "@medusajs/ui"
+import { Minus, Plus } from "@medusajs/icons"
+import { Button, Heading, IconButton, Input, Label, Text } from "@medusajs/ui"
 import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
@@ -208,32 +209,32 @@ function InlineQuestion({
   if (q.kind === "number") {
     const n = typeof value === "number" ? value : Number(value) || 0
     const step = (d: number) => onChange(Math.max(1, (n || 0) + d))
-    const btn = "no-theme-radius h-11 w-11 rounded-md border border-ui-border-base text-large-regular flex items-center justify-center disabled:opacity-50"
     return (
       <div className="flex items-center justify-between gap-3" data-testid="inline-quantity">
         <div className="flex flex-col">
-          <span className="text-base-semi">
+          <Label htmlFor={`q-${q.key}`} weight="plus">
             {q.label}
             {star}
-          </span>
+          </Label>
           {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
         </div>
         <div className="flex items-center gap-1.5">
-          <button type="button" className={btn} disabled={disabled || n <= 1} onClick={() => step(-1)} aria-label="One fewer">
-            −
-          </button>
-          <input
-            aria-label={q.label}
+          <IconButton type="button" size="large" variant="transparent" className="border border-ui-border-base" disabled={disabled || n <= 1} onClick={() => step(-1)} aria-label="One fewer">
+            <Minus />
+          </IconButton>
+          <Input
+            id={`q-${q.key}`}
             type="number"
             min={1}
+            size="base"
             disabled={disabled}
             value={n || ""}
             onChange={(e) => onChange(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))}
-            className="h-11 w-16 rounded-md border border-ui-border-base bg-ui-bg-field text-center text-base-semi"
+            className="w-20 text-center"
           />
-          <button type="button" className={btn} disabled={disabled} onClick={() => step(1)} aria-label="One more">
-            +
-          </button>
+          <IconButton type="button" size="large" variant="transparent" className="border border-ui-border-base" disabled={disabled} onClick={() => step(1)} aria-label="One more">
+            <Plus />
+          </IconButton>
         </div>
       </div>
     )
