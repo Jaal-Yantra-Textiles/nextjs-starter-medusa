@@ -28,6 +28,8 @@ export type BriefWorkshop = {
   profile_url: string | null
   /** Their own shop, when they have one. */
   store_url: string | null
+  /** Town and state of their workshop, when we know it. */
+  place?: string | null
   tagline?: string | null
   about?: string | null
   cover_image?: string | null
@@ -47,6 +49,18 @@ export type BriefChoice = {
   samples: { id: string; title: string; material: string | null; photos: string[] }[]
 }
 
+export type BriefFibre = {
+  material_id: string
+  name: string
+  composition: string | null
+  per_kg: number | null
+  currency_code: string | null
+  grams: number
+  cost: number | null
+  as_of: string | null
+  source: string | null
+}
+
 export type BriefStep = {
   id: string
   label: string
@@ -57,6 +71,12 @@ export type BriefStep = {
   lead_days: number | null
   note: string | null
   selected_choice_id: string | null
+  /** An extra the buyer can add or leave out (colour, a certificate). Missing = a normal step. */
+  optional?: boolean
+  /** She added this extra; only then does it count in the estimate. */
+  included?: boolean
+  /** The fibre inside this step's price (pashmina yarn): a share of it, never added to it. */
+  fibre?: BriefFibre | null
   state: "estimated" | "ask" | "exploring"
   choices: BriefChoice[]
 }
@@ -177,6 +197,8 @@ export type SaveBriefInput = {
   answers?: Record<string, unknown>
   selected_option_ids?: string[]
   step_choices?: Record<string, string | null>
+  /** step id → true to add an optional extra, false to leave it out. */
+  step_included?: Record<string, boolean>
   submit?: boolean
 }
 

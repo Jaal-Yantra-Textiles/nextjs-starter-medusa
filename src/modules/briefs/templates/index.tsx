@@ -1,7 +1,7 @@
 "use client"
 
 import { Button, Heading, Text } from "@medusajs/ui"
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
   saveBrief,
@@ -11,34 +11,46 @@ import {
   type BriefQuestion,
   type BriefStep,
   type BriefView,
+  type SaveBriefInput,
 } from "@lib/data/briefs"
-import { convertToLocale } from "@lib/util/money"
+import { isLeftOut, money, range, stepDays, stepMakers, stepRange } from "./format"
+import { LightboxProvider, useLightbox } from "./lightbox"
+import PathGraph from "./path-graph"
+import ProductLayout, { isInlineQuestion } from "./product-layout"
 
 /**
- * The buyer's brief (#2608 S1), as a wizard.
+ * The buyer's brief (#2608 S1). Two layouts, picked by `?layout=`:
  *
- *   Welcome (first visit) → 1 Style → 2 Workshops → 3 Details → 4 Review & send
- *   → Status (updates, sample photos), with "Edit my brief" until sampling.
+ *   product (default): 1 Your piece (photos, style, short questions, extras,
+ *     how it gets made) → 2 Details → 3 Review & send
+ *   steps: Welcome (first visit) → 1 Style → 2 Workshops → 3 Details → 4 Review & send
  *
- * Every figure is an ESTIMATE from the backend; nothing is priced here.
- * Progress is saved on every Next, so she can leave and come back.
+ * Both end on Status (updates, sample photos), with "Edit my brief" until
+ * sampling. Every figure is an ESTIMATE from the backend; nothing is priced
+ * here. Progress is saved on every Next, so she can leave and come back.
  */
-const money = (amount: number, currency: string) => convertToLocale({ amount, currency_code: currency })
-const range = (low: number, high: number, currency: string) =>
-  low === high ? money(low, currency) : `${money(low, currency)} – ${money(high, currency)}`
+export type BriefLayout = "product" | "steps"
 
 type LinkCtx = { token: string; countryCode: string }
 
-type Screen = "welcome" | "style" | "workshops" | "details" | "review" | "status"
-const STEPS: { key: Screen; label: string }[] = [
+type Screen = "welcome" | "piece" | "style" | "workshops" | "details" | "making" | "review" | "status"
+type StepDef = { key: Screen; label: string }
+const STEPS: StepDef[] = [
   { key: "style", label: "Style" },
   { key: "workshops", label: "Workshops" },
   { key: "details", label: "Details" },
   { key: "review", label: "Review" },
 ]
+const PRODUCT_STEPS: StepDef[] = [
+  { key: "piece", label: "Your piece" },
+  { key: "details", label: "Details" },
+  { key: "making", label: "How it's made" },
+  { key: "review", label: "Review" },
+]
 
-const firstScreen = (b: BriefView): Screen => {
+const firstScreen = (b: BriefView, layout: BriefLayout): Screen => {
   if (b.submitted_at || !b.editable) return "status"
+  if (layout === "product") return "piece"
   const started = b.options.some((o) => o.buyer_selected) || b.questions.some((q) => q.answer != null)
   return started ? "style" : "welcome"
 }
@@ -48,42 +60,72 @@ const fxNote = (fx: BriefFx): string | null =>
     ? `Shown in ${fx.display_currency.toUpperCase()}, converted from ${fx.base_currency.toUpperCase()} at today's rate. Workshops quote in ${fx.base_currency.toUpperCase()}, so the final figure moves with the exchange rate.`
     : fx.reason
 
-export default function BriefTemplate({
+export default function BriefTemplate(props: { brief: BriefView; token: string; countryCode: string; layout?: BriefLayout }) {
+  return (
+    <LightboxProvider>
+      <BriefPage {...props} />
+    </LightboxProvider>
+  )
+}
+
+function BriefPage({
   brief: initial,
   token,
   countryCode,
+  layout = "product",
 }: {
   brief: BriefView
   token: string
   countryCode: string
+  layout?: BriefLayout
 }) {
+  const product = layout === "product"
   const [brief, setBrief] = useState(initial)
-  const [screen, setScreen] = useState<Screen>(() => firstScreen(initial))
+  const [screen, setScreen] = useState<Screen>(() => firstScreen(initial, layout))
   const [answers, setAnswers] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
       initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" ? [] : "")])
     )
   )
-  const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(initial.options.filter((o) => o.buyer_selected).map((o) => o.id))
-  )
+  // The product layout shows one style at a time, our pick (the first) unless
+  // she has chosen. It is saved with her first Next, not on page load.
+  const [selected, setSelected] = useState<Set<string>>(() => {
+    const picked = initial.options.filter((o) => o.buyer_selected).map((o) => o.id)
+    if (product && !picked.length && initial.options[0]) return new Set([initial.options[0].id])
+    return new Set(product ? picked.slice(0, 1) : picked)
+  })
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const editable = brief.editable
+
+  // A save reads the latest answers, even one scheduled before a re-render.
+  const answersRef = useRef(answers)
+  answersRef.current = answers
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
 
   const go = (next: Screen) => {
     setScreen(next)
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  const persist = (
-    extra: { submit?: boolean; step_choices?: Record<string, string | null> } = {},
-    then?: Screen
-  ) => {
+  const persist = (extra: Omit<SaveBriefInput, "answers" | "selected_option_ids"> = {}, then?: Screen) => {
     setError(null)
     startTransition(async () => {
-      const cleaned = Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v === "" ? null : v]))
-      const res = await saveBrief(token, countryCode, { answers: cleaned, selected_option_ids: Array.from(selected), ...extra })
+      const cleaned = Object.fromEntries(Object.entries(answersRef.current).map(([k, v]) => [k, v === "" ? null : v]))
+      // A failed request (offline, a proxy, a deploy mid-save) must show a
+      // message, never throw: a throw inside a transition takes the page down.
+      let res: Awaited<ReturnType<typeof saveBrief>>
+      try {
+        res = await saveBrief(token, countryCode, {
+          answers: cleaned,
+          selected_option_ids: Array.from(selectedRef.current),
+          ...extra,
+        })
+      } catch {
+        setError("Could not save just now. Check your connection and try again; nothing you chose is lost.")
+        return
+      }
       if (res.error || !res.brief) {
         setError(res.error ?? "Could not save. Please try again.")
         return
@@ -98,6 +140,26 @@ export default function BriefTemplate({
     persist({ step_choices: { [step.id]: step.selected_choice_id === choiceId ? null : choiceId } })
   }
 
+  /** An extra (optional step) in or out: saved at once so the estimate follows. */
+  const toggleStep = (step: BriefStep, included: boolean) => {
+    if (!editable) return
+    persist({ step_included: { [step.id]: included } })
+  }
+
+  // The quantity drives the estimate's total, so it saves itself shortly
+  // after she stops changing it. Other answers save on Next.
+  const qtyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (qtyTimer.current) clearTimeout(qtyTimer.current)
+  }, [])
+  const answerInline = (q: BriefQuestion, v: unknown) => {
+    setAnswers((a) => ({ ...a, [q.key]: v }))
+    if (q.key === "quantity" && editable) {
+      if (qtyTimer.current) clearTimeout(qtyTimer.current)
+      qtyTimer.current = setTimeout(() => persist(), 700)
+    }
+  }
+
   const chosen = brief.options.filter((o) => selected.has(o.id))
   const fxLine = fxNote(brief.fx)
   const onUploaded = (next: BriefView) => {
@@ -107,10 +169,14 @@ export default function BriefTemplate({
       ...Object.fromEntries(next.questions.filter((q) => q.kind === "file").map((q) => [q.key, q.answer ?? []])),
     }))
   }
-  const stepIndex = STEPS.findIndex((s) => s.key === screen)
+  const steps = product ? PRODUCT_STEPS : STEPS
+  const stepIndex = steps.findIndex((s) => s.key === screen)
+  const detailQuestions = product ? brief.questions.filter((q) => !isInlineQuestion(q)) : brief.questions
+  const firstStep: Screen = product ? "piece" : "style"
+  const shown = chosen[0] ?? brief.options[0]
 
   return (
-    <div className="content-container py-10 max-w-5xl">
+    <div className={`content-container py-10 ${product ? "max-w-6xl" : "max-w-5xl"}`}>
       <Header brief={brief} />
 
       {brief.link_state !== "live" && (
@@ -121,9 +187,72 @@ export default function BriefTemplate({
         </Banner>
       )}
 
-      {stepIndex >= 0 && <Progress current={stepIndex} onJump={(i) => i < stepIndex && go(STEPS[i].key)} />}
+      {/* Product layout: steps stack down the left on desktop so the page
+          content starts higher; phones keep the bar on top. */}
+      {stepIndex >= 0 && (
+        <div className={product ? "lg:hidden" : undefined}>
+          <Progress steps={steps} current={stepIndex} onJump={(i) => i < stepIndex && go(steps[i].key)} />
+        </div>
+      )}
+
+      <div className={product && stepIndex >= 0 ? "lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-10" : undefined}>
+      {product && stepIndex >= 0 && (
+        <aside className="hidden lg:block">
+          <VerticalSteps
+            steps={steps}
+            current={stepIndex}
+            // Local dev only: any step is reachable without saving, so the
+            // screens can be looked at while saves to a real brief are off.
+            free={process.env.NODE_ENV === "development"}
+            onJump={(i) => (i < stepIndex || process.env.NODE_ENV === "development") && go(steps[i].key)}
+          />
+        </aside>
+      )}
+      <div className="min-w-0">
 
       {screen === "welcome" && <Welcome brief={brief} onStart={() => go("style")} />}
+
+      {screen === "piece" && shown && (
+        <ProductLayout
+          brief={brief}
+          selected={shown}
+          onSelect={(id) => setSelected(new Set([id]))}
+          answers={answers}
+          onAnswer={answerInline}
+          editable={editable}
+          pending={pending}
+          onToggleStep={toggleStep}
+          onPickChoice={pickChoice}
+          onNext={() => persist({}, "details")}
+          fxLine={fxLine}
+        />
+      )}
+
+      {screen === "making" && shown && (
+        <Panel title="How your piece gets made" lead="Each step in the order the work happens, who does it, and what it adds to the price.">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+            <div className="flex flex-col gap-6 min-w-0">
+              <PathGraph
+                option={shown}
+                leadName={brief.lead.name}
+                editable={editable && !pending}
+                onToggleStep={toggleStep}
+                onPickChoice={pickChoice}
+              />
+              <PriceFaq option={shown} disclaimer={brief.estimate_disclaimer} />
+              <StoryBox option={shown} link={{ token, countryCode }} />
+            </div>
+            {/* The totals stay in view while she adds or removes extras. */}
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-24" data-testid="making-summary">
+              <MakingSummary option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
+              {/* Her date against the making time, only once she has given one. */}
+              {shown.timeline?.deadline && <TimelineBox option={shown} />}
+              <NextSteps />
+            </aside>
+          </div>
+          <Nav pending={pending} back={() => go("details")} next={() => persist({}, "review")} nextLabel="Review" />
+        </Panel>
+      )}
 
       {screen === "style" && (
         <Panel
@@ -167,7 +296,14 @@ export default function BriefTemplate({
               <>
                 <ol className="flex flex-col gap-5">
                   {o.steps.map((s, i) => (
-                    <StepPicker key={s.id} index={i} step={s} editable={editable && !pending} onPick={pickChoice} />
+                    <StepPicker
+                      key={s.id}
+                      index={i}
+                      step={s}
+                      editable={editable && !pending}
+                      onPick={pickChoice}
+                      onToggle={toggleStep}
+                    />
                   ))}
                 </ol>
                 <StoryBox option={o} link={{ token, countryCode }} />
@@ -183,7 +319,7 @@ export default function BriefTemplate({
       {screen === "details" && (
         <Panel title="Tell us about your order" lead="A best guess is fine. The quantity is what the estimate is based on.">
           <div className="flex flex-col gap-5 max-w-2xl" data-testid="brief-form">
-            {brief.questions.map((q) => (
+            {detailQuestions.map((q) => (
               <QuestionField
                 key={q.id}
                 q={q}
@@ -193,8 +329,14 @@ export default function BriefTemplate({
                 upload={{ token, countryCode, onUploaded }}
               />
             ))}
+            {!detailQuestions.length && <Text className="text-ui-fg-subtle">Nothing more to ask. Go on to check and send.</Text>}
           </div>
-          <Nav pending={pending} back={() => go("workshops")} next={() => persist({}, "review")} nextLabel="Review" />
+          <Nav
+            pending={pending}
+            back={() => go(product ? "piece" : "workshops")}
+            next={() => persist({}, product ? "making" : "review")}
+            nextLabel={product ? "Next: how it's made" : "Review"}
+          />
         </Panel>
       )}
 
@@ -205,7 +347,7 @@ export default function BriefTemplate({
           <Summary brief={brief} chosen={chosen} link={{ token, countryCode }} fxLine={fxLine} />
           <Nav
             pending={pending}
-            back={() => go("details")}
+            back={() => go(product ? "making" : "details")}
             next={() => persist({ submit: true }, "status")}
             nextLabel={brief.submitted_at ? "Send changes" : "Send my brief"}
           />
@@ -216,10 +358,13 @@ export default function BriefTemplate({
         <StatusView
           brief={brief}
           chosen={chosen}
-          onEdit={editable ? () => go("style") : null}
+          onEdit={editable ? () => go(firstStep) : null}
           link={{ token, countryCode }}
         />
       )}
+
+      </div>
+      </div>
 
       {error && (
         <Text className="text-ui-fg-error mt-4" data-testid="brief-error">
@@ -369,18 +514,34 @@ function StepPicker({
   step,
   editable,
   onPick,
+  onToggle,
 }: {
   index: number
   step: BriefStep
   editable: boolean
   onPick: (s: BriefStep, choiceId: string) => void
+  onToggle: (s: BriefStep, included: boolean) => void
 }) {
+  const leftOut = isLeftOut(step)
   return (
-    <li>
+    <li className={leftOut ? "opacity-80" : undefined}>
       <Text className="text-base-semi">
         {index + 1}. {step.label}
+        {step.optional && <span className="text-small-regular text-ui-fg-muted"> (extra)</span>}
       </Text>
       {step.note && <Text className="text-small-regular text-ui-fg-subtle">{step.note}</Text>}
+      {step.optional && (
+        <Button
+          size="small"
+          variant={leftOut ? "primary" : "secondary"}
+          className="mt-2"
+          disabled={!editable}
+          onClick={() => onToggle(step, leftOut)}
+          data-testid="step-extra-toggle"
+        >
+          {leftOut ? "Add to my order" : "Remove from my order"}
+        </Button>
+      )}
       {step.state === "exploring" ? (
         <div className="mt-2 rounded-md border border-dashed border-ui-border-strong px-3 py-2">
           <Text className="text-ui-fg-subtle">We're exploring partners for this step and will come back to you.</Text>
@@ -415,8 +576,10 @@ function WorkshopCard({
   onPick: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const openPhotos = useLightbox()
   const w = c.partner
-  const photos = [...c.samples.flatMap((s) => s.photos), ...(w.photos ?? [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3)
+  const allPhotos = [...c.samples.flatMap((s) => s.photos), ...(w.photos ?? [])].filter((v, i, a) => a.indexOf(v) === i)
+  const photos = allPhotos.slice(0, 3)
   const hasProfile = !!(w.profile_url || w.tagline || w.about || w.team_size || w.pieces_made)
   const lead = c.estimate?.lead_days
   return (
@@ -442,9 +605,18 @@ function WorkshopCard({
       {c.note && <Text className="text-small-regular text-ui-fg-subtle">{c.note}</Text>}
       {photos.length > 0 ? (
         <div className="flex gap-1.5 mt-2">
-          {photos.map((p) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={p} src={p} alt="" className="h-14 w-14 object-cover rounded border border-ui-border-base" />
+          {photos.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => openPhotos(allPhotos, i, w.name)}
+              aria-label={`See ${w.name}'s photo ${i + 1} large`}
+              className="no-theme-radius h-14 w-14 overflow-hidden rounded border border-ui-border-base"
+              data-testid="workshop-photo"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p} alt="" className="h-full w-full object-cover" />
+            </button>
           ))}
         </div>
       ) : c.samples.length > 0 ? (
@@ -581,6 +753,179 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
   )
 }
 
+/**
+ * The side summary on "How it's made", for the path she picked: per piece,
+ * her whole order (her quantity, saved or not yet), and how long the making
+ * takes once samples are approved. Extras count only when added.
+ */
+function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quantity: number | null; fxLine: string | null }) {
+  const e = option.estimate
+  const counted = option.steps.filter((s) => !isLeftOut(s))
+  const days = counted.map((s) => stepDays(s))
+  const knownDays = days.every((d): d is number => d != null) ? (days as number[]).reduce((a, b) => a + b, 0) : null
+  const qty = quantity && quantity > 0 ? quantity : null
+  const priced = e.per_piece_high > 0
+  return (
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-base p-4 shadow-elevation-card-rest flex flex-col gap-3" data-testid="making-summary-card">
+      <div>
+        <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">Your piece</Text>
+        <Text className="text-base-semi mt-1">{option.title}</Text>
+      </div>
+      {priced ? (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <Text className="text-small-regular text-ui-fg-subtle">Per piece</Text>
+            <Text className="text-base-semi">≈ {range(e.per_piece_low, e.per_piece_high, e.currency_code)}</Text>
+          </div>
+          {qty && (
+            <div className="flex flex-col gap-0.5 rounded-md bg-ui-bg-highlight px-3 py-2" data-testid="making-total">
+              <Text className="text-small-semi text-ui-fg-interactive">For your {qty} pieces</Text>
+              <Text className="text-large-semi text-ui-fg-interactive">
+                ≈ {range(e.per_piece_low * qty + e.setup_total, e.per_piece_high * qty + e.setup_total, e.currency_code)}
+              </Text>
+            </div>
+          )}
+          {e.setup_total > 0 && <Text className="text-small-regular text-ui-fg-subtle">Includes {money(e.setup_total, e.currency_code)} one-time setup</Text>}
+        </>
+      ) : (
+        <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>
+      )}
+      <div className="flex items-baseline justify-between gap-2 border-t border-ui-border-base pt-3">
+        <Text className="text-small-regular text-ui-fg-subtle">Making time</Text>
+        <Text className="text-small-semi">{knownDays != null ? `about ${knownDays} day${knownDays === 1 ? "" : "s"}` : "we'll confirm"}</Text>
+      </div>
+      <Text className="text-xsmall-regular text-ui-fg-muted">
+        Estimate, not a confirmed price. Freight and taxes not included; making time starts once you approve the sample.
+        {fxLine ? ` ${fxLine}` : ""}
+      </Text>
+    </div>
+  )
+}
+
+const STALE_DAYS = 30
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+
+/**
+ * "What's in the price", as questions she would ask. The split follows the
+ * path she picked: each counted step's figure, and inside a step the fibre's
+ * share (yarn by weight at the rate we track) with the making as the rest.
+ * Shares of the estimate, never added to it.
+ */
+function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: string }) {
+  const e = option.estimate
+  const counted = option.steps.filter((s) => !isLeftOut(s))
+  const rows: { label: string; detail?: string; low: number; high: number; fibre?: boolean }[] = []
+  for (const s of counted) {
+    const r = stepRange(s)
+    if (!r) continue
+    const who = stepMakers(s).map((c) => c.partner.name).join(" or ")
+    const f = s.fibre
+    if (f && f.cost != null && f.cost < r.low) {
+      rows.push({
+        label: f.name,
+        detail: `${f.grams} g at ${money(f.per_kg ?? 0, r.currency)} a kg`,
+        low: f.cost,
+        high: f.cost,
+        fibre: true,
+      })
+      rows.push({ label: `${s.technique_label || s.label}, the work`, detail: who, low: r.low - f.cost, high: r.high - f.cost })
+    } else {
+      rows.push({ label: s.label, detail: who, low: r.low, high: r.high })
+    }
+  }
+  const fibres = counted.map((s) => s.fibre).filter((f): f is NonNullable<typeof f> => !!f && f.per_kg != null)
+  if (!rows.length) return null
+  const cur = e.currency_code
+  return (
+    <section className="rounded-lg border border-ui-border-base bg-ui-bg-base" data-testid="price-faq">
+      <Text className="text-large-semi px-4 pt-4">Questions about the price</Text>
+      <details open className="group border-b border-ui-border-base px-4 py-3">
+        <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+          What's in the price of one piece?
+          <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+        </summary>
+        <table className="mt-3 w-full text-small-regular" data-testid="price-split">
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-ui-border-base first:border-t-0">
+                <td className="py-2 pr-3">
+                  <span className={r.fibre ? "text-ui-tag-green-text font-medium" : "font-medium"}>{r.label}</span>
+                  {r.detail && <span className="block text-ui-fg-muted">{r.detail}</span>}
+                </td>
+                <td className="py-2 text-right whitespace-nowrap">≈ {range(r.low, r.high, cur)}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-ui-border-strong">
+              <td className="py-2 pr-3 font-semibold">One piece</td>
+              <td className="py-2 text-right font-semibold whitespace-nowrap">≈ {range(e.per_piece_low, e.per_piece_high, cur)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+      {fibres.length > 0 && (
+        <details className="group border-b border-ui-border-base px-4 py-3">
+          <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+            Where does the yarn price come from?
+            <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {fibres.map((f) => {
+              const old = f.as_of ? (Date.now() - new Date(f.as_of).getTime()) / 86_400_000 > STALE_DAYS : false
+              return (
+                <Text key={f.material_id} className="text-small-regular text-ui-fg-subtle">
+                  {f.name}: {money(f.per_kg ?? 0, f.currency_code || cur)} a kg
+                  {f.as_of ? `, as of ${fmtDay(f.as_of)}` : ""}
+                  {f.source ? ` (${f.source})` : ""}.{" "}
+                  {old ? <span className="text-ui-fg-error">This rate is over a month old and may have changed.</span> : null}
+                </Text>
+              )
+            })}
+            <Text className="text-small-regular text-ui-fg-subtle">
+              Pashmina yarn is bought by weight, so its share follows the market. We check it again before we confirm your price.
+            </Text>
+          </div>
+        </details>
+      )}
+      <details className="group px-4 py-3">
+        <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+          Is this the final price?
+          <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+        </summary>
+        <Text className="mt-2 text-small-regular text-ui-fg-subtle">
+          {disclaimer} Freight and taxes are added when we confirm.
+        </Text>
+      </details>
+    </section>
+  )
+}
+
+/** What happens after she sends the brief, so the page doesn't end at a dead end. */
+function NextSteps() {
+  const items = [
+    ["We confirm the price", "We check every figure with the workshops and send you a confirmed quote."],
+    ["You approve a sample", "A sample or photos of your piece, before anything is made in quantity."],
+    ["You pay, making starts", "We check each piece before it's sent to you."],
+  ]
+  return (
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4" data-testid="next-steps">
+      <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">After you send this</Text>
+      <ol className="mt-3 flex flex-col gap-3">
+        {items.map(([title, body], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ui-bg-base border border-ui-border-base text-xsmall-semi text-ui-fg-subtle">
+              {i + 1}
+            </span>
+            <div>
+              <Text className="text-small-semi">{title}</Text>
+              <Text className="text-small-regular text-ui-fg-subtle">{body}</Text>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 /** What she can tell HER customers: our line for the style, plus one factual line per craft. */
 function StoryBox({ option, link }: { option: BriefOption; link: LinkCtx }) {
   const { token, countryCode } = link
@@ -632,7 +977,7 @@ function Summary({
         render={(o) => (
         <>
           <ul className="flex flex-col gap-1">
-            {o.steps.map((s) => {
+            {o.steps.filter((s) => !isLeftOut(s)).map((s) => {
               const pick = s.choices.find((c) => c.id === s.selected_choice_id)
               return (
                 <li key={s.id} className="flex flex-wrap gap-x-2">
@@ -692,6 +1037,7 @@ function StatusView({
   onEdit: (() => void) | null
   link: LinkCtx
 }) {
+  const openPhotos = useLightbox()
   const stage = brief.status === "sampling" ? 2 : brief.status === "quoted" || brief.status === "closed" ? 3 : 1
   const stages = ["Brief sent", brief.sample_quantity ? `${brief.sample_quantity} samples being made` : "Workshops checking", "Prices confirmed"]
   return (
@@ -726,11 +1072,17 @@ function StatusView({
               <Text className="text-ui-fg-base whitespace-pre-line">{u.message}</Text>
               {u.media_urls.length > 0 && (
                 <div className="flex gap-2 mt-2 flex-wrap">
-                  {u.media_urls.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noreferrer">
+                  {u.media_urls.map((url, i) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => openPhotos(u.media_urls, i, u.kind === "sample" ? "Samples" : null)}
+                      aria-label={`See photo ${i + 1} large`}
+                      className="no-theme-radius h-28 w-28 overflow-hidden rounded-md border border-ui-border-base"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" className="h-28 w-28 object-cover rounded-md border border-ui-border-base" />
-                    </a>
+                      <img src={url} alt="" className="h-full w-full object-cover" />
+                    </button>
                   ))}
                 </div>
               )}
@@ -815,10 +1167,10 @@ function OptionTabs({
   )
 }
 
-function Progress({ current, onJump }: { current: number; onJump: (i: number) => void }) {
+function Progress({ steps, current, onJump }: { steps: StepDef[]; current: number; onJump: (i: number) => void }) {
   return (
     <ol className="flex gap-2 mb-8" data-testid="brief-progress">
-      {STEPS.map((s, i) => (
+      {steps.map((s, i) => (
         <li key={s.key} className="flex-1">
           <button type="button" onClick={() => onJump(i)} disabled={i >= current} className="no-theme-radius w-full text-left">
             <span className={`block h-1.5 rounded-full ${i <= current ? "bg-ui-bg-interactive" : "bg-ui-border-base"}`} />
@@ -828,6 +1180,44 @@ function Progress({ current, onJump }: { current: number; onJump: (i: number) =>
           </button>
         </li>
       ))}
+    </ol>
+  )
+}
+
+/** The same steps as Progress, stacked down the side, with the current one marked. */
+function VerticalSteps({ steps, current, onJump, free = false }: { steps: StepDef[]; current: number; onJump: (i: number) => void; free?: boolean }) {
+  return (
+    <ol className="sticky top-24 flex flex-col" aria-label="Steps" data-testid="brief-progress-vertical">
+      {steps.map((s, i) => {
+        const done = i < current
+        const now = i === current
+        return (
+          <li key={s.key} className="flex gap-3">
+            <div className="flex flex-col items-center">
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-small-semi ${
+                  now ? "bg-ui-bg-interactive text-ui-fg-on-color" : done ? "bg-ui-bg-highlight text-ui-fg-interactive" : "bg-ui-bg-subtle text-ui-fg-muted"
+                }`}
+                aria-hidden="true"
+              >
+                {done ? "✓" : i + 1}
+              </span>
+              {i < steps.length - 1 && <span className={`w-px flex-1 min-h-[28px] ${done ? "bg-ui-border-interactive" : "bg-ui-border-base"}`} />}
+            </div>
+            <button
+              type="button"
+              onClick={() => onJump(i)}
+              disabled={!done && !free}
+              aria-current={now ? "step" : undefined}
+              className="no-theme-radius pb-6 pt-1 text-left disabled:cursor-default"
+            >
+              <Text className={`text-small-regular ${now ? "text-ui-fg-base font-medium" : done ? "text-ui-fg-subtle underline" : "text-ui-fg-muted"}`}>
+                {s.label}
+              </Text>
+            </button>
+          </li>
+        )
+      })}
     </ol>
   )
 }
