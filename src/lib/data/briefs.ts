@@ -49,6 +49,18 @@ export type BriefChoice = {
   samples: { id: string; title: string; material: string | null; photos: string[] }[]
 }
 
+export type BriefFibre = {
+  material_id: string
+  name: string
+  composition: string | null
+  per_kg: number | null
+  currency_code: string | null
+  grams: number
+  cost: number | null
+  as_of: string | null
+  source: string | null
+}
+
 export type BriefStep = {
   id: string
   label: string
@@ -63,6 +75,8 @@ export type BriefStep = {
   optional?: boolean
   /** She added this extra; only then does it count in the estimate. */
   included?: boolean
+  /** The fibre inside this step's price (pashmina yarn): a share of it, never added to it. */
+  fibre?: BriefFibre | null
   state: "estimated" | "ask" | "exploring"
   choices: BriefChoice[]
 }

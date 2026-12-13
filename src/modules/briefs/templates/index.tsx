@@ -13,7 +13,7 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
-import { isLeftOut, money, range, stepDays } from "./format"
+import { isLeftOut, money, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
@@ -239,6 +239,7 @@ function BriefPage({
                 onToggleStep={toggleStep}
                 onPickChoice={pickChoice}
               />
+              <PriceFaq option={shown} disclaimer={brief.estimate_disclaimer} />
               <StoryBox option={shown} link={{ token, countryCode }} />
             </div>
             {/* The totals stay in view while she adds or removes extras. */}
@@ -798,6 +799,103 @@ function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quan
         {fxLine ? ` ${fxLine}` : ""}
       </Text>
     </div>
+  )
+}
+
+const STALE_DAYS = 30
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+
+/**
+ * "What's in the price", as questions she would ask. The split follows the
+ * path she picked: each counted step's figure, and inside a step the fibre's
+ * share (yarn by weight at the rate we track) with the making as the rest.
+ * Shares of the estimate, never added to it.
+ */
+function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: string }) {
+  const e = option.estimate
+  const counted = option.steps.filter((s) => !isLeftOut(s))
+  const rows: { label: string; detail?: string; low: number; high: number; fibre?: boolean }[] = []
+  for (const s of counted) {
+    const r = stepRange(s)
+    if (!r) continue
+    const who = stepMakers(s).map((c) => c.partner.name).join(" or ")
+    const f = s.fibre
+    if (f && f.cost != null && f.cost < r.low) {
+      rows.push({
+        label: f.name,
+        detail: `${f.grams} g at ${money(f.per_kg ?? 0, r.currency)} a kg`,
+        low: f.cost,
+        high: f.cost,
+        fibre: true,
+      })
+      rows.push({ label: `${s.technique_label || s.label}, the work`, detail: who, low: r.low - f.cost, high: r.high - f.cost })
+    } else {
+      rows.push({ label: s.label, detail: who, low: r.low, high: r.high })
+    }
+  }
+  const fibres = counted.map((s) => s.fibre).filter((f): f is NonNullable<typeof f> => !!f && f.per_kg != null)
+  if (!rows.length) return null
+  const cur = e.currency_code
+  return (
+    <section className="rounded-lg border border-ui-border-base bg-ui-bg-base" data-testid="price-faq">
+      <Text className="text-large-semi px-4 pt-4">Questions about the price</Text>
+      <details open className="group border-b border-ui-border-base px-4 py-3">
+        <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+          What's in the price of one piece?
+          <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+        </summary>
+        <table className="mt-3 w-full text-small-regular" data-testid="price-split">
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-ui-border-base first:border-t-0">
+                <td className="py-2 pr-3">
+                  <span className={r.fibre ? "text-ui-tag-green-text font-medium" : "font-medium"}>{r.label}</span>
+                  {r.detail && <span className="block text-ui-fg-muted">{r.detail}</span>}
+                </td>
+                <td className="py-2 text-right whitespace-nowrap">≈ {range(r.low, r.high, cur)}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-ui-border-strong">
+              <td className="py-2 pr-3 font-semibold">One piece</td>
+              <td className="py-2 text-right font-semibold whitespace-nowrap">≈ {range(e.per_piece_low, e.per_piece_high, cur)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </details>
+      {fibres.length > 0 && (
+        <details className="group border-b border-ui-border-base px-4 py-3">
+          <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+            Where does the yarn price come from?
+            <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {fibres.map((f) => {
+              const old = f.as_of ? (Date.now() - new Date(f.as_of).getTime()) / 86_400_000 > STALE_DAYS : false
+              return (
+                <Text key={f.material_id} className="text-small-regular text-ui-fg-subtle">
+                  {f.name}: {money(f.per_kg ?? 0, f.currency_code || cur)} a kg
+                  {f.as_of ? `, as of ${fmtDay(f.as_of)}` : ""}
+                  {f.source ? ` (${f.source})` : ""}.{" "}
+                  {old ? <span className="text-ui-fg-error">This rate is over a month old and may have changed.</span> : null}
+                </Text>
+              )
+            })}
+            <Text className="text-small-regular text-ui-fg-subtle">
+              Pashmina yarn is bought by weight, so its share follows the market. We check it again before we confirm your price.
+            </Text>
+          </div>
+        </details>
+      )}
+      <details className="group px-4 py-3">
+        <summary className="cursor-pointer list-none text-base-semi flex items-center justify-between">
+          Is this the final price?
+          <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
+        </summary>
+        <Text className="mt-2 text-small-regular text-ui-fg-subtle">
+          {disclaimer} Freight and taxes are added when we confirm.
+        </Text>
+      </details>
+    </section>
   )
 }
 
