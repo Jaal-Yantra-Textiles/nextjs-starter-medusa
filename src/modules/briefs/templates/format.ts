@@ -7,6 +7,15 @@ export const money = (amount: number, currency: string) => convertToLocale({ amo
 export const range = (low: number, high: number, currency: string) =>
   low === high ? money(low, currency) : `${money(low, currency)} – ${money(high, currency)}`
 
+/** How a step's figure is charged: once for her order, or for each piece. */
+export const chargeUnit = (s: BriefStep) => (s.per_order ? "for the order" : "per piece")
+
+/** The extras charged once for her order, as one line, or null. */
+export const onceLine = (e: BriefOption["estimate"]): string | null =>
+  (e.once_high ?? 0) > 0
+    ? `${range(e.once_low ?? 0, e.once_high ?? 0, e.currency_code)} once for the order${e.once_steps?.length ? ` (${e.once_steps.join(", ")})` : ""}`
+    : null
+
 /** An optional extra the buyer has not added: shown, but not part of her piece. */
 export const isLeftOut = (s: BriefStep) => !!s.optional && !s.included
 

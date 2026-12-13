@@ -13,7 +13,7 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
-import { isLeftOut, money, range, stepDays, stepMakers, stepRange } from "./format"
+import { isLeftOut, money, onceLine, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
@@ -737,6 +737,7 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
             <span className="text-base-regular text-ui-fg-subtle">per piece{e.complete ? "" : ", so far"}</span>
           </Text>
           {e.setup_total > 0 && <Text className="text-ui-fg-subtle">+ {money(e.setup_total, e.currency_code)} one-time setup</Text>}
+          {onceLine(e) && <Text className="text-ui-fg-subtle" data-testid="once-line">+ {onceLine(e)}</Text>}
           {e.quantity && e.total_low != null && e.total_high != null && (
             <Text>
               For {e.quantity} pieces: {range(e.total_low, e.total_high, e.currency_code)}
@@ -781,11 +782,12 @@ function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quan
             <div className="flex flex-col gap-0.5 rounded-md bg-ui-bg-highlight px-3 py-2" data-testid="making-total">
               <Text className="text-small-semi text-ui-fg-interactive">For your {qty} pieces</Text>
               <Text className="text-large-semi text-ui-fg-interactive">
-                ≈ {range(e.per_piece_low * qty + e.setup_total, e.per_piece_high * qty + e.setup_total, e.currency_code)}
+                ≈ {range(e.per_piece_low * qty + e.setup_total + (e.once_low ?? 0), e.per_piece_high * qty + e.setup_total + (e.once_high ?? 0), e.currency_code)}
               </Text>
             </div>
           )}
           {e.setup_total > 0 && <Text className="text-small-regular text-ui-fg-subtle">Includes {money(e.setup_total, e.currency_code)} one-time setup</Text>}
+          {onceLine(e) && <Text className="text-small-regular text-ui-fg-subtle">Includes {onceLine(e)}</Text>}
         </>
       ) : (
         <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>

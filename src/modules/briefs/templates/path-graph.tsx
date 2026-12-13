@@ -124,7 +124,7 @@ function StepRow({
         : tone === "exploring"
           ? "border border-ui-tag-orange-border bg-ui-bg-base"
           : "border border-ui-border-base bg-ui-bg-base shadow-elevation-card-rest"
-  const price = exploring ? null : r ? `${s.optional ? "+ " : ""}≈ ${range(r.low, r.high, r.currency)}` : null
+  const price = exploring ? null : r ? `${s.optional ? "+ " : ""}≈ ${range(r.low, r.high, r.currency)}${s.per_order ? " for the order" : ""}` : null
 
   return (
     <Row marker={<Marker tone={tone}>{tone === "added" ? "✓" : index}</Marker>} dashed={leftOut}>
