@@ -224,12 +224,18 @@ function InlineQuestion({
           </IconButton>
           <Input
             id={`q-${q.key}`}
-            type="number"
-            min={1}
+            // Text + numeric keypad, not type="number": the browser's own
+            // spinner arrows doubled the − / + buttons.
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             size="base"
             disabled={disabled}
             value={n || ""}
-            onChange={(e) => onChange(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "")
+              onChange(digits === "" ? "" : Math.max(1, Number(digits)))
+            }}
             className="w-20 text-center"
           />
           <IconButton type="button" size="large" variant="transparent" className="border border-ui-border-base" disabled={disabled} onClick={() => step(1)} aria-label="One more">
