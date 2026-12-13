@@ -57,6 +57,10 @@ export type BriefStep = {
   lead_days: number | null
   note: string | null
   selected_choice_id: string | null
+  /** An extra the buyer can add or leave out (colour, a certificate). Missing = a normal step. */
+  optional?: boolean
+  /** She added this extra; only then does it count in the estimate. */
+  included?: boolean
   state: "estimated" | "ask" | "exploring"
   choices: BriefChoice[]
 }
@@ -177,6 +181,8 @@ export type SaveBriefInput = {
   answers?: Record<string, unknown>
   selected_option_ids?: string[]
   step_choices?: Record<string, string | null>
+  /** step id → true to add an optional extra, false to leave it out. */
+  step_included?: Record<string, boolean>
   submit?: boolean
 }
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { Button, Heading, Text } from "@medusajs/ui"
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
   saveBrief,
@@ -11,34 +11,44 @@ import {
   type BriefQuestion,
   type BriefStep,
   type BriefView,
+  type SaveBriefInput,
 } from "@lib/data/briefs"
-import { convertToLocale } from "@lib/util/money"
+import { isLeftOut, money, range } from "./format"
+import { LightboxProvider, useLightbox } from "./lightbox"
+import ProductLayout, { isInlineQuestion } from "./product-layout"
 
 /**
- * The buyer's brief (#2608 S1), as a wizard.
+ * The buyer's brief (#2608 S1). Two layouts, picked by `?layout=`:
  *
- *   Welcome (first visit) → 1 Style → 2 Workshops → 3 Details → 4 Review & send
- *   → Status (updates, sample photos), with "Edit my brief" until sampling.
+ *   product (default): 1 Your piece (photos, style, short questions, extras,
+ *     how it gets made) → 2 Details → 3 Review & send
+ *   steps: Welcome (first visit) → 1 Style → 2 Workshops → 3 Details → 4 Review & send
  *
- * Every figure is an ESTIMATE from the backend; nothing is priced here.
- * Progress is saved on every Next, so she can leave and come back.
+ * Both end on Status (updates, sample photos), with "Edit my brief" until
+ * sampling. Every figure is an ESTIMATE from the backend; nothing is priced
+ * here. Progress is saved on every Next, so she can leave and come back.
  */
-const money = (amount: number, currency: string) => convertToLocale({ amount, currency_code: currency })
-const range = (low: number, high: number, currency: string) =>
-  low === high ? money(low, currency) : `${money(low, currency)} – ${money(high, currency)}`
+export type BriefLayout = "product" | "steps"
 
 type LinkCtx = { token: string; countryCode: string }
 
-type Screen = "welcome" | "style" | "workshops" | "details" | "review" | "status"
-const STEPS: { key: Screen; label: string }[] = [
+type Screen = "welcome" | "piece" | "style" | "workshops" | "details" | "review" | "status"
+type StepDef = { key: Screen; label: string }
+const STEPS: StepDef[] = [
   { key: "style", label: "Style" },
   { key: "workshops", label: "Workshops" },
   { key: "details", label: "Details" },
   { key: "review", label: "Review" },
 ]
+const PRODUCT_STEPS: StepDef[] = [
+  { key: "piece", label: "Your piece" },
+  { key: "details", label: "Details" },
+  { key: "review", label: "Review" },
+]
 
-const firstScreen = (b: BriefView): Screen => {
+const firstScreen = (b: BriefView, layout: BriefLayout): Screen => {
   if (b.submitted_at || !b.editable) return "status"
+  if (layout === "product") return "piece"
   const started = b.options.some((o) => o.buyer_selected) || b.questions.some((q) => q.answer != null)
   return started ? "style" : "welcome"
 }
@@ -48,42 +58,64 @@ const fxNote = (fx: BriefFx): string | null =>
     ? `Shown in ${fx.display_currency.toUpperCase()}, converted from ${fx.base_currency.toUpperCase()} at today's rate. Workshops quote in ${fx.base_currency.toUpperCase()}, so the final figure moves with the exchange rate.`
     : fx.reason
 
-export default function BriefTemplate({
+export default function BriefTemplate(props: { brief: BriefView; token: string; countryCode: string; layout?: BriefLayout }) {
+  return (
+    <LightboxProvider>
+      <BriefPage {...props} />
+    </LightboxProvider>
+  )
+}
+
+function BriefPage({
   brief: initial,
   token,
   countryCode,
+  layout = "product",
 }: {
   brief: BriefView
   token: string
   countryCode: string
+  layout?: BriefLayout
 }) {
+  const product = layout === "product"
   const [brief, setBrief] = useState(initial)
-  const [screen, setScreen] = useState<Screen>(() => firstScreen(initial))
+  const [screen, setScreen] = useState<Screen>(() => firstScreen(initial, layout))
   const [answers, setAnswers] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
       initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" ? [] : "")])
     )
   )
-  const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(initial.options.filter((o) => o.buyer_selected).map((o) => o.id))
-  )
+  // The product layout shows one style at a time, our pick (the first) unless
+  // she has chosen. It is saved with her first Next, not on page load.
+  const [selected, setSelected] = useState<Set<string>>(() => {
+    const picked = initial.options.filter((o) => o.buyer_selected).map((o) => o.id)
+    if (product && !picked.length && initial.options[0]) return new Set([initial.options[0].id])
+    return new Set(product ? picked.slice(0, 1) : picked)
+  })
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const editable = brief.editable
+
+  // A save reads the latest answers, even one scheduled before a re-render.
+  const answersRef = useRef(answers)
+  answersRef.current = answers
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
 
   const go = (next: Screen) => {
     setScreen(next)
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  const persist = (
-    extra: { submit?: boolean; step_choices?: Record<string, string | null> } = {},
-    then?: Screen
-  ) => {
+  const persist = (extra: Omit<SaveBriefInput, "answers" | "selected_option_ids"> = {}, then?: Screen) => {
     setError(null)
     startTransition(async () => {
-      const cleaned = Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v === "" ? null : v]))
-      const res = await saveBrief(token, countryCode, { answers: cleaned, selected_option_ids: Array.from(selected), ...extra })
+      const cleaned = Object.fromEntries(Object.entries(answersRef.current).map(([k, v]) => [k, v === "" ? null : v]))
+      const res = await saveBrief(token, countryCode, {
+        answers: cleaned,
+        selected_option_ids: Array.from(selectedRef.current),
+        ...extra,
+      })
       if (res.error || !res.brief) {
         setError(res.error ?? "Could not save. Please try again.")
         return
@@ -98,6 +130,26 @@ export default function BriefTemplate({
     persist({ step_choices: { [step.id]: step.selected_choice_id === choiceId ? null : choiceId } })
   }
 
+  /** An extra (optional step) in or out: saved at once so the estimate follows. */
+  const toggleStep = (step: BriefStep, included: boolean) => {
+    if (!editable) return
+    persist({ step_included: { [step.id]: included } })
+  }
+
+  // The quantity drives the estimate's total, so it saves itself shortly
+  // after she stops changing it. Other answers save on Next.
+  const qtyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (qtyTimer.current) clearTimeout(qtyTimer.current)
+  }, [])
+  const answerInline = (q: BriefQuestion, v: unknown) => {
+    setAnswers((a) => ({ ...a, [q.key]: v }))
+    if (q.key === "quantity" && editable) {
+      if (qtyTimer.current) clearTimeout(qtyTimer.current)
+      qtyTimer.current = setTimeout(() => persist(), 700)
+    }
+  }
+
   const chosen = brief.options.filter((o) => selected.has(o.id))
   const fxLine = fxNote(brief.fx)
   const onUploaded = (next: BriefView) => {
@@ -107,10 +159,14 @@ export default function BriefTemplate({
       ...Object.fromEntries(next.questions.filter((q) => q.kind === "file").map((q) => [q.key, q.answer ?? []])),
     }))
   }
-  const stepIndex = STEPS.findIndex((s) => s.key === screen)
+  const steps = product ? PRODUCT_STEPS : STEPS
+  const stepIndex = steps.findIndex((s) => s.key === screen)
+  const detailQuestions = product ? brief.questions.filter((q) => !isInlineQuestion(q)) : brief.questions
+  const firstStep: Screen = product ? "piece" : "style"
+  const shown = chosen[0] ?? brief.options[0]
 
   return (
-    <div className="content-container py-10 max-w-5xl">
+    <div className={`content-container py-10 ${product ? "max-w-6xl" : "max-w-5xl"}`}>
       <Header brief={brief} />
 
       {brief.link_state !== "live" && (
@@ -121,9 +177,31 @@ export default function BriefTemplate({
         </Banner>
       )}
 
-      {stepIndex >= 0 && <Progress current={stepIndex} onJump={(i) => i < stepIndex && go(STEPS[i].key)} />}
+      {stepIndex >= 0 && <Progress steps={steps} current={stepIndex} onJump={(i) => i < stepIndex && go(steps[i].key)} />}
 
       {screen === "welcome" && <Welcome brief={brief} onStart={() => go("style")} />}
+
+      {screen === "piece" && shown && (
+        <ProductLayout
+          brief={brief}
+          selected={shown}
+          onSelect={(id) => setSelected(new Set([id]))}
+          answers={answers}
+          onAnswer={answerInline}
+          editable={editable}
+          pending={pending}
+          onToggleStep={toggleStep}
+          onPickChoice={pickChoice}
+          onNext={() => persist({}, "details")}
+          fxLine={fxLine}
+          below={
+            <>
+              <StoryBox option={shown} link={{ token, countryCode }} />
+              <TimelineBox option={shown} />
+            </>
+          }
+        />
+      )}
 
       {screen === "style" && (
         <Panel
@@ -167,7 +245,14 @@ export default function BriefTemplate({
               <>
                 <ol className="flex flex-col gap-5">
                   {o.steps.map((s, i) => (
-                    <StepPicker key={s.id} index={i} step={s} editable={editable && !pending} onPick={pickChoice} />
+                    <StepPicker
+                      key={s.id}
+                      index={i}
+                      step={s}
+                      editable={editable && !pending}
+                      onPick={pickChoice}
+                      onToggle={toggleStep}
+                    />
                   ))}
                 </ol>
                 <StoryBox option={o} link={{ token, countryCode }} />
@@ -183,7 +268,7 @@ export default function BriefTemplate({
       {screen === "details" && (
         <Panel title="Tell us about your order" lead="A best guess is fine. The quantity is what the estimate is based on.">
           <div className="flex flex-col gap-5 max-w-2xl" data-testid="brief-form">
-            {brief.questions.map((q) => (
+            {detailQuestions.map((q) => (
               <QuestionField
                 key={q.id}
                 q={q}
@@ -193,8 +278,14 @@ export default function BriefTemplate({
                 upload={{ token, countryCode, onUploaded }}
               />
             ))}
+            {!detailQuestions.length && <Text className="text-ui-fg-subtle">Nothing more to ask. Go on to check and send.</Text>}
           </div>
-          <Nav pending={pending} back={() => go("workshops")} next={() => persist({}, "review")} nextLabel="Review" />
+          <Nav
+            pending={pending}
+            back={() => go(product ? "piece" : "workshops")}
+            next={() => persist({}, "review")}
+            nextLabel="Review"
+          />
         </Panel>
       )}
 
@@ -216,7 +307,7 @@ export default function BriefTemplate({
         <StatusView
           brief={brief}
           chosen={chosen}
-          onEdit={editable ? () => go("style") : null}
+          onEdit={editable ? () => go(firstStep) : null}
           link={{ token, countryCode }}
         />
       )}
@@ -369,18 +460,34 @@ function StepPicker({
   step,
   editable,
   onPick,
+  onToggle,
 }: {
   index: number
   step: BriefStep
   editable: boolean
   onPick: (s: BriefStep, choiceId: string) => void
+  onToggle: (s: BriefStep, included: boolean) => void
 }) {
+  const leftOut = isLeftOut(step)
   return (
-    <li>
+    <li className={leftOut ? "opacity-80" : undefined}>
       <Text className="text-base-semi">
         {index + 1}. {step.label}
+        {step.optional && <span className="text-small-regular text-ui-fg-muted"> (extra)</span>}
       </Text>
       {step.note && <Text className="text-small-regular text-ui-fg-subtle">{step.note}</Text>}
+      {step.optional && (
+        <Button
+          size="small"
+          variant={leftOut ? "primary" : "secondary"}
+          className="mt-2"
+          disabled={!editable}
+          onClick={() => onToggle(step, leftOut)}
+          data-testid="step-extra-toggle"
+        >
+          {leftOut ? "Add to my order" : "Remove from my order"}
+        </Button>
+      )}
       {step.state === "exploring" ? (
         <div className="mt-2 rounded-md border border-dashed border-ui-border-strong px-3 py-2">
           <Text className="text-ui-fg-subtle">We're exploring partners for this step and will come back to you.</Text>
@@ -415,8 +522,10 @@ function WorkshopCard({
   onPick: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const openPhotos = useLightbox()
   const w = c.partner
-  const photos = [...c.samples.flatMap((s) => s.photos), ...(w.photos ?? [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3)
+  const allPhotos = [...c.samples.flatMap((s) => s.photos), ...(w.photos ?? [])].filter((v, i, a) => a.indexOf(v) === i)
+  const photos = allPhotos.slice(0, 3)
   const hasProfile = !!(w.profile_url || w.tagline || w.about || w.team_size || w.pieces_made)
   const lead = c.estimate?.lead_days
   return (
@@ -442,9 +551,18 @@ function WorkshopCard({
       {c.note && <Text className="text-small-regular text-ui-fg-subtle">{c.note}</Text>}
       {photos.length > 0 ? (
         <div className="flex gap-1.5 mt-2">
-          {photos.map((p) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={p} src={p} alt="" className="h-14 w-14 object-cover rounded border border-ui-border-base" />
+          {photos.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => openPhotos(allPhotos, i, w.name)}
+              aria-label={`See ${w.name}'s photo ${i + 1} large`}
+              className="no-theme-radius h-14 w-14 overflow-hidden rounded border border-ui-border-base"
+              data-testid="workshop-photo"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p} alt="" className="h-full w-full object-cover" />
+            </button>
           ))}
         </div>
       ) : c.samples.length > 0 ? (
@@ -632,7 +750,7 @@ function Summary({
         render={(o) => (
         <>
           <ul className="flex flex-col gap-1">
-            {o.steps.map((s) => {
+            {o.steps.filter((s) => !isLeftOut(s)).map((s) => {
               const pick = s.choices.find((c) => c.id === s.selected_choice_id)
               return (
                 <li key={s.id} className="flex flex-wrap gap-x-2">
@@ -692,6 +810,7 @@ function StatusView({
   onEdit: (() => void) | null
   link: LinkCtx
 }) {
+  const openPhotos = useLightbox()
   const stage = brief.status === "sampling" ? 2 : brief.status === "quoted" || brief.status === "closed" ? 3 : 1
   const stages = ["Brief sent", brief.sample_quantity ? `${brief.sample_quantity} samples being made` : "Workshops checking", "Prices confirmed"]
   return (
@@ -726,11 +845,17 @@ function StatusView({
               <Text className="text-ui-fg-base whitespace-pre-line">{u.message}</Text>
               {u.media_urls.length > 0 && (
                 <div className="flex gap-2 mt-2 flex-wrap">
-                  {u.media_urls.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noreferrer">
+                  {u.media_urls.map((url, i) => (
+                    <button
+                      key={url}
+                      type="button"
+                      onClick={() => openPhotos(u.media_urls, i, u.kind === "sample" ? "Samples" : null)}
+                      aria-label={`See photo ${i + 1} large`}
+                      className="no-theme-radius h-28 w-28 overflow-hidden rounded-md border border-ui-border-base"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" className="h-28 w-28 object-cover rounded-md border border-ui-border-base" />
-                    </a>
+                      <img src={url} alt="" className="h-full w-full object-cover" />
+                    </button>
                   ))}
                 </div>
               )}
@@ -815,10 +940,10 @@ function OptionTabs({
   )
 }
 
-function Progress({ current, onJump }: { current: number; onJump: (i: number) => void }) {
+function Progress({ steps, current, onJump }: { steps: StepDef[]; current: number; onJump: (i: number) => void }) {
   return (
     <ol className="flex gap-2 mb-8" data-testid="brief-progress">
-      {STEPS.map((s, i) => (
+      {steps.map((s, i) => (
         <li key={s.key} className="flex-1">
           <button type="button" onClick={() => onJump(i)} disabled={i >= current} className="no-theme-radius w-full text-left">
             <span className={`block h-1.5 rounded-full ${i <= current ? "bg-ui-bg-interactive" : "bg-ui-border-base"}`} />
