@@ -13,7 +13,7 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
-import { isLeftOut, money, range } from "./format"
+import { isLeftOut, money, range, stepDays } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
@@ -243,12 +243,10 @@ function BriefPage({
             </div>
             {/* The totals stay in view while she adds or removes extras. */}
             <aside className="flex flex-col gap-4 lg:sticky lg:top-24" data-testid="making-summary">
-              <div className="rounded-lg border border-ui-border-base bg-ui-bg-base p-4 shadow-elevation-card-rest">
-                <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">Your piece</Text>
-                <Text className="text-base-semi mt-1">{shown.title}</Text>
-                <EstimateBox option={shown} compact fxLine={fxLine} />
-              </div>
-              <TimelineBox option={shown} />
+              <MakingSummary option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
+              {/* Her date against the making time, only once she has given one. */}
+              {shown.timeline?.deadline && <TimelineBox option={shown} />}
+              <NextSteps />
             </aside>
           </div>
           <Nav pending={pending} back={() => go("details")} next={() => persist({}, "review")} nextLabel="Review" />
@@ -750,6 +748,82 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
       {e.pending_steps.length > 0 && <Text className="text-ui-fg-subtle">Still to confirm: {e.pending_steps.join(", ")}</Text>}
       <Text className="text-ui-fg-muted text-small-regular mt-1">Freight and taxes not included.</Text>
       {fxLine && <Text className="text-ui-fg-muted text-small-regular">{fxLine}</Text>}
+    </div>
+  )
+}
+
+/**
+ * The side summary on "How it's made", for the path she picked: per piece,
+ * her whole order (her quantity, saved or not yet), and how long the making
+ * takes once samples are approved. Extras count only when added.
+ */
+function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quantity: number | null; fxLine: string | null }) {
+  const e = option.estimate
+  const counted = option.steps.filter((s) => !isLeftOut(s))
+  const days = counted.map((s) => stepDays(s))
+  const knownDays = days.every((d): d is number => d != null) ? (days as number[]).reduce((a, b) => a + b, 0) : null
+  const qty = quantity && quantity > 0 ? quantity : null
+  const priced = e.per_piece_high > 0
+  return (
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-base p-4 shadow-elevation-card-rest flex flex-col gap-3" data-testid="making-summary-card">
+      <div>
+        <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">Your piece</Text>
+        <Text className="text-base-semi mt-1">{option.title}</Text>
+      </div>
+      {priced ? (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <Text className="text-small-regular text-ui-fg-subtle">Per piece</Text>
+            <Text className="text-base-semi">≈ {range(e.per_piece_low, e.per_piece_high, e.currency_code)}</Text>
+          </div>
+          {qty && (
+            <div className="flex items-baseline justify-between gap-2 rounded-md bg-ui-bg-highlight px-3 py-2" data-testid="making-total">
+              <Text className="text-small-semi text-ui-fg-interactive">For your {qty}</Text>
+              <Text className="text-large-semi text-ui-fg-interactive">
+                ≈ {range(e.per_piece_low * qty + e.setup_total, e.per_piece_high * qty + e.setup_total, e.currency_code)}
+              </Text>
+            </div>
+          )}
+          {e.setup_total > 0 && <Text className="text-small-regular text-ui-fg-subtle">Includes {money(e.setup_total, e.currency_code)} one-time setup</Text>}
+        </>
+      ) : (
+        <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>
+      )}
+      <div className="flex items-baseline justify-between gap-2 border-t border-ui-border-base pt-3">
+        <Text className="text-small-regular text-ui-fg-subtle">Making time</Text>
+        <Text className="text-small-semi">{knownDays != null ? `about ${knownDays} day${knownDays === 1 ? "" : "s"}` : "we'll confirm"}</Text>
+      </div>
+      <Text className="text-xsmall-regular text-ui-fg-muted">
+        Estimate, not a confirmed price. Freight and taxes not included; making time starts once you approve the sample.
+        {fxLine ? ` ${fxLine}` : ""}
+      </Text>
+    </div>
+  )
+}
+
+/** What happens after she sends the brief, so the page doesn't end at a dead end. */
+function NextSteps() {
+  const items = [
+    ["We confirm the price", "We check every figure with the workshops and send you a confirmed quote."],
+    ["You approve a sample", "A sample or photos of your piece, before anything is made in quantity."],
+    ["You pay, making starts", "We check each piece before it's sent to you."],
+  ]
+  return (
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4" data-testid="next-steps">
+      <Text className="text-small-regular uppercase tracking-wide text-ui-fg-muted">After you send this</Text>
+      <ol className="mt-3 flex flex-col gap-3">
+        {items.map(([title, body], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ui-bg-base border border-ui-border-base text-xsmall-semi text-ui-fg-subtle">
+              {i + 1}
+            </span>
+            <div>
+              <Text className="text-small-semi">{title}</Text>
+              <Text className="text-small-regular text-ui-fg-subtle">{body}</Text>
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

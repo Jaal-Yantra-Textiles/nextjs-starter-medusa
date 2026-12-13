@@ -4,6 +4,7 @@ import { Avatar, Badge, Switch, Text } from "@medusajs/ui"
 
 import type { BriefOption, BriefStep } from "@lib/data/briefs"
 import { isLeftOut, range, stepDays, stepMakers, stepRange } from "./format"
+import { useLightbox } from "./lightbox"
 
 /**
  * "How it gets made": the chosen style as a numbered timeline, top to bottom,
@@ -164,7 +165,10 @@ function StepRow({
             {makers.map((c) => (
               <div key={c.id} className="flex items-center gap-2">
                 <Avatar src={c.partner.logo || undefined} fallback={c.partner.name.slice(0, 1).toUpperCase()} size="xsmall" />
-                <Text className="text-small-semi">{c.partner.name}</Text>
+                <div className="flex flex-col">
+                  <Text className="text-small-semi">{c.partner.name}</Text>
+                  {c.partner.place && <Text className="text-xsmall-regular text-ui-fg-muted">{c.partner.place}</Text>}
+                </div>
                 {c.partner.store_url && (
                   <a href={c.partner.store_url} target="_blank" rel="noreferrer" className="text-small-regular text-ui-fg-interactive hover:underline">
                     Their shop ↗
@@ -177,6 +181,8 @@ function StepRow({
         {exploring && <Text className="text-small-regular text-ui-fg-subtle">We're finding the right workshop for this and will update you here.</Text>}
 
         {s.note && <Text className="text-small-regular text-ui-fg-subtle border-l-2 border-ui-border-base pl-3">{s.note}</Text>}
+
+        {!exploring && <StepPhotos step={s} />}
 
         {s.choices.length > 1 && (
           <div className="flex flex-col gap-1.5">
@@ -212,5 +218,36 @@ function StepRow({
         )}
       </div>
     </Row>
+  )
+}
+
+/** A few photos of this step's workshop(s) past work; tap to see them large. */
+function StepPhotos({ step: s }: { step: BriefStep }) {
+  const open = useLightbox()
+  const photos = stepMakers(s)
+    .flatMap((c) => [...c.samples.flatMap((x) => x.photos), ...(c.partner.photos ?? [])])
+    .filter((v, i, a) => !!v && a.indexOf(v) === i)
+  if (!photos.length) return null
+  const shown = photos.slice(0, 4)
+  return (
+    <div className="flex gap-2" data-testid="path-photos">
+      {shown.map((src, i) => (
+        <button
+          key={src}
+          type="button"
+          onClick={() => open(photos, i, s.label)}
+          className="no-theme-radius relative h-16 w-16 overflow-hidden rounded-md border border-ui-border-base"
+          aria-label={`See ${s.label} photo ${i + 1} large`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+          {i === shown.length - 1 && photos.length > shown.length && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-small-semi text-white">
+              +{photos.length - shown.length}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
   )
 }

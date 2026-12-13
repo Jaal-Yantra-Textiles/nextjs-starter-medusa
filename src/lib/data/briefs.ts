@@ -28,6 +28,8 @@ export type BriefWorkshop = {
   profile_url: string | null
   /** Their own shop, when they have one. */
   store_url: string | null
+  /** Town and state of their workshop, when we know it. */
+  place?: string | null
   tagline?: string | null
   about?: string | null
   cover_image?: string | null
