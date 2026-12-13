@@ -1,13 +1,12 @@
 "use client"
 
 import { Minus, Plus } from "@medusajs/icons"
-import { Button, Heading, IconButton, Input, Label, Text } from "@medusajs/ui"
+import { Alert, Button, Heading, IconButton, Input, Label, Text } from "@medusajs/ui"
 import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
 import { isLeftOut, money, optionMakers, optionPhotos, range, stepRange } from "./format"
 import { useLightbox } from "./lightbox"
-import PathGraph from "./path-graph"
 
 /**
  * The brief's first screen as a product page: the chosen style's photos on
@@ -36,7 +35,6 @@ export default function ProductLayout({
   onPickChoice,
   onNext,
   fxLine,
-  below,
 }: {
   brief: BriefView
   selected: BriefOption
@@ -49,20 +47,133 @@ export default function ProductLayout({
   onPickChoice: (s: BriefStep, choiceId: string) => void
   onNext: () => void
   fxLine: string | null
-  below: React.ReactNode
 }) {
   const isPick = brief.options[0]?.id === selected.id
   const inline = brief.questions.filter(isInlineQuestion)
   const extras = selected.steps.filter((s) => s.optional)
   const disabled = !editable || pending
 
+  /**
+   * The choices as an accordion, in order: style, her short questions, the
+   * extras. Picking an answer closes its section (showing what she picked,
+   * with Change) and opens the next one, so she is walked through without a
+   * long wall of controls.
+   */
+  type Sec = { key: string; title: string; summary: string | null; autoAdvance: boolean; body: React.ReactNode }
+  const answered = (v: unknown) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)
+  const sections: Sec[] = []
+  if (brief.options.length > 1) {
+    sections.push({
+      key: "style",
+      title: "Style",
+      summary: selected.title,
+      autoAdvance: true,
+      body: (
+        <div className="flex flex-col gap-2" data-testid="brief-styles">
+          {brief.options.map((o) => {
+            const on = o.id === selected.id
+            const e = o.estimate
+            return (
+              <button
+                key={o.id}
+                type="button"
+                disabled={disabled}
+                aria-pressed={on}
+                onClick={() => {
+                  onSelect(o.id)
+                  advance("style")
+                }}
+                className={`no-theme-radius flex items-center justify-between gap-3 min-h-[52px] rounded-lg border-2 px-4 py-2 text-left ${
+                  on ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base hover:border-ui-border-strong"
+                }`}
+                data-testid="brief-style"
+              >
+                <span className="flex flex-col">
+                  <span className="text-base-semi">{o.title}</span>
+                  <span className="text-small-regular text-ui-fg-subtle">{optionMakers(o).join(" + ")}</span>
+                </span>
+                <span className="text-base-semi whitespace-nowrap">
+                  {e.per_piece_high > 0 ? `≈ ${range(e.per_piece_low, e.per_piece_high, e.currency_code)}` : "To confirm"}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      ),
+    })
+  }
+  for (const q of inline) {
+    const v = answers[q.key]
+    sections.push({
+      key: `q:${q.key}`,
+      title: q.label + (q.required ? " *" : ""),
+      summary: answered(v) ? (q.kind === "boolean" ? (v === true ? "Yes" : "No") : String(v)) : null,
+      // A number is typed or stepped, so it closes on Done, not on each change.
+      autoAdvance: q.kind !== "number",
+      body: (
+        <InlineQuestion
+          q={q}
+          value={v}
+          disabled={disabled}
+          bare
+          onChange={(nv) => {
+            onAnswer(q, nv)
+            if (q.kind !== "number" && answered(nv)) advance(`q:${q.key}`)
+          }}
+        />
+      ),
+    })
+  }
+  if (extras.length) {
+    const on = extras.filter((s) => !isLeftOut(s))
+    sections.push({
+      key: "extras",
+      title: "Extras",
+      summary: on.length ? on.map((s) => s.label).join(", ") : "None added",
+      autoAdvance: false,
+      body: (
+        <div className="flex flex-col gap-2">
+          {extras.map((s) => {
+            const r = stepRange(s)
+            const added = !isLeftOut(s)
+            return (
+              <SwitchRow
+                key={s.id}
+                label={s.label}
+                help={[s.note, r ? `+≈ ${range(r.low, r.high, r.currency)} per piece` : "Price: we'll confirm"].filter(Boolean).join(" · ")}
+                on={added}
+                disabled={disabled}
+                onToggle={() => onToggleStep(s, !added)}
+                testId="extra-toggle"
+              />
+            )
+          })}
+        </div>
+      ),
+    })
+  }
+
+  const [open, setOpen] = useState<string | null>(() => sections[0]?.key ?? null)
+  const [seen, setSeen] = useState<Set<string>>(() => new Set())
+  function advance(from: string) {
+    setSeen((prev) => new Set(prev).add(from))
+    const i = sections.findIndex((x) => x.key === from)
+    // The next section she hasn't been through yet; none left = all closed.
+    const next = sections.slice(i + 1).find((x) => !seen.has(x.key) && x.key !== from)
+    setOpen(next?.key ?? null)
+  }
+
   return (
     <section data-testid="brief-product">
-      {brief.intro && <Text className="text-base-regular text-ui-fg-subtle max-w-3xl whitespace-pre-line mb-6">{brief.intro}</Text>}
+      {brief.intro && (
+        <Alert variant="info" dismissible className="mb-6 max-w-3xl" data-testid="brief-intro">
+          <span className="whitespace-pre-line">{brief.intro}</span>
+        </Alert>
+      )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
         <Gallery key={selected.id} photos={optionPhotos(selected)} label={selected.title} />
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <Text className="text-small-semi uppercase tracking-wide text-ui-fg-interactive">{isPick ? "Our pick for you" : "You picked"}</Text>
             <Heading level="h2" className="text-xl-semi">
@@ -71,56 +182,43 @@ export default function ProductLayout({
             {selected.description && <Text className="text-ui-fg-subtle">{selected.description}</Text>}
           </div>
 
-          {brief.options.length > 1 && (
-            <fieldset className="flex flex-col gap-2" data-testid="brief-styles">
-              <legend className="text-base-semi mb-2">Style</legend>
-              {brief.options.map((o) => {
-                const on = o.id === selected.id
-                const e = o.estimate
-                return (
+          <div className="flex flex-col divide-y divide-ui-border-base border-y border-ui-border-base" data-testid="brief-sections">
+            {sections.map((sec) => {
+              const isOpen = open === sec.key
+              const panelId = `sec-${sec.key.replace(/[^a-z0-9]/gi, "-")}`
+              return (
+                <div key={sec.key} className="py-3" data-testid="brief-section">
                   <button
-                    key={o.id}
                     type="button"
-                    disabled={disabled}
-                    aria-pressed={on}
-                    onClick={() => onSelect(o.id)}
-                    className={`no-theme-radius flex items-center justify-between gap-3 min-h-[52px] rounded-lg border-2 px-4 py-2 text-left ${
-                      on ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base hover:border-ui-border-strong"
-                    }`}
-                    data-testid="brief-style"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpen(isOpen ? null : sec.key)}
+                    className="no-theme-radius flex w-full min-h-[44px] items-center justify-between gap-3 text-left"
                   >
                     <span className="flex flex-col">
-                      <span className="text-base-semi">{o.title}</span>
-                      <span className="text-small-regular text-ui-fg-subtle">{optionMakers(o).join(" + ")}</span>
+                      <span className="text-base-semi">{sec.title}</span>
+                      {!isOpen && (
+                        <span className={`text-small-regular ${sec.summary ? "text-ui-fg-base" : "text-ui-fg-muted"}`}>
+                          {sec.summary ?? "Choose"}
+                        </span>
+                      )}
                     </span>
-                    <span className="text-base-semi whitespace-nowrap">
-                      {e.per_piece_high > 0 ? `≈ ${range(e.per_piece_low, e.per_piece_high, e.currency_code)}` : "To confirm"}
-                    </span>
+                    <span className="text-small-regular text-ui-fg-interactive shrink-0">{isOpen ? "Close" : sec.summary ? "Change" : "Choose"}</span>
                   </button>
-                )
-              })}
-            </fieldset>
-          )}
-
-          {inline.map((q) => (
-            <InlineQuestion key={q.id} q={q} value={answers[q.key]} disabled={disabled} onChange={(v) => onAnswer(q, v)} />
-          ))}
-
-          {extras.map((s) => {
-            const r = stepRange(s)
-            const on = !isLeftOut(s)
-            return (
-              <SwitchRow
-                key={s.id}
-                label={s.label}
-                help={[s.note, r ? `+≈ ${range(r.low, r.high, r.currency)} per piece` : "Price: we'll confirm"].filter(Boolean).join(" · ")}
-                on={on}
-                disabled={disabled}
-                onToggle={() => onToggleStep(s, !on)}
-                testId="extra-toggle"
-              />
-            )
-          })}
+                  {isOpen && (
+                    <div id={panelId} className="pt-3 flex flex-col gap-3">
+                      {sec.body}
+                      {!sec.autoAdvance && (
+                        <Button variant="secondary" size="small" className="self-start" onClick={() => advance(sec.key)}>
+                          Done
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
 
           <EstimateCard option={selected} disclaimer={brief.estimate_disclaimer} fxLine={fxLine} />
 
@@ -130,14 +228,6 @@ export default function ProductLayout({
         </div>
       </div>
 
-      <PathGraph
-        option={selected}
-        leadName={brief.lead.name}
-        editable={!disabled}
-        onToggleStep={onToggleStep}
-        onPickChoice={onPickChoice}
-      />
-      {below}
     </section>
   )
 }
@@ -196,14 +286,41 @@ function InlineQuestion({
   value,
   disabled,
   onChange,
+  bare = false,
 }: {
   q: BriefQuestion
   value: unknown
   disabled: boolean
   onChange: (v: unknown) => void
+  /** Inside a section that already shows the question as its title. */
+  bare?: boolean
 }) {
   const star = q.required ? <span className="text-ui-fg-error"> *</span> : null
   if (q.kind === "boolean") {
+    // Two plain answers, so picking one can close the section.
+    if (bare) {
+      return (
+        <div className="flex flex-col gap-2" data-testid="inline-boolean">
+          {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
+          <div className="flex gap-2">
+            {[{ v: true, l: "Yes" }, { v: false, l: "No" }].map(({ v, l }) => (
+              <button
+                key={l}
+                type="button"
+                disabled={disabled}
+                aria-pressed={value === v}
+                onClick={() => onChange(v)}
+                className={`no-theme-radius min-h-[44px] rounded-full border px-5 text-small-regular ${
+                  value === v ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+    }
     return <SwitchRow label={q.label} help={q.help} on={value === true} disabled={disabled} onToggle={() => onChange(value !== true)} testId="inline-boolean" />
   }
   if (q.kind === "number") {
@@ -212,7 +329,7 @@ function InlineQuestion({
     return (
       <div className="flex items-center justify-between gap-3" data-testid="inline-quantity">
         <div className="flex flex-col">
-          <Label htmlFor={`q-${q.key}`} weight="plus">
+          <Label htmlFor={`q-${q.key}`} weight="plus" className={bare ? "sr-only" : undefined}>
             {q.label}
             {star}
           </Label>
@@ -247,7 +364,7 @@ function InlineQuestion({
   }
   return (
     <fieldset className="flex flex-col gap-1" data-testid="inline-choice">
-      <legend className="text-base-semi mb-1">
+      <legend className={bare ? "sr-only" : "text-base-semi mb-1"}>
         {q.label}
         {star}
       </legend>

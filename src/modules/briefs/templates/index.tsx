@@ -15,6 +15,7 @@ import {
 } from "@lib/data/briefs"
 import { isLeftOut, money, range } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
+import PathGraph from "./path-graph"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
 
 /**
@@ -32,7 +33,7 @@ export type BriefLayout = "product" | "steps"
 
 type LinkCtx = { token: string; countryCode: string }
 
-type Screen = "welcome" | "piece" | "style" | "workshops" | "details" | "review" | "status"
+type Screen = "welcome" | "piece" | "style" | "workshops" | "details" | "making" | "review" | "status"
 type StepDef = { key: Screen; label: string }
 const STEPS: StepDef[] = [
   { key: "style", label: "Style" },
@@ -43,6 +44,7 @@ const STEPS: StepDef[] = [
 const PRODUCT_STEPS: StepDef[] = [
   { key: "piece", label: "Your piece" },
   { key: "details", label: "Details" },
+  { key: "making", label: "How it's made" },
   { key: "review", label: "Review" },
 ]
 
@@ -185,7 +187,28 @@ function BriefPage({
         </Banner>
       )}
 
-      {stepIndex >= 0 && <Progress steps={steps} current={stepIndex} onJump={(i) => i < stepIndex && go(steps[i].key)} />}
+      {/* Product layout: steps stack down the left on desktop so the page
+          content starts higher; phones keep the bar on top. */}
+      {stepIndex >= 0 && (
+        <div className={product ? "lg:hidden" : undefined}>
+          <Progress steps={steps} current={stepIndex} onJump={(i) => i < stepIndex && go(steps[i].key)} />
+        </div>
+      )}
+
+      <div className={product && stepIndex >= 0 ? "lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-10" : undefined}>
+      {product && stepIndex >= 0 && (
+        <aside className="hidden lg:block">
+          <VerticalSteps
+            steps={steps}
+            current={stepIndex}
+            // Local dev only: any step is reachable without saving, so the
+            // screens can be looked at while saves to a real brief are off.
+            free={process.env.NODE_ENV === "development"}
+            onJump={(i) => (i < stepIndex || process.env.NODE_ENV === "development") && go(steps[i].key)}
+          />
+        </aside>
+      )}
+      <div className="min-w-0">
 
       {screen === "welcome" && <Welcome brief={brief} onStart={() => go("style")} />}
 
@@ -202,13 +225,26 @@ function BriefPage({
           onPickChoice={pickChoice}
           onNext={() => persist({}, "details")}
           fxLine={fxLine}
-          below={
-            <>
-              <StoryBox option={shown} link={{ token, countryCode }} />
-              <TimelineBox option={shown} />
-            </>
-          }
         />
+      )}
+
+      {screen === "making" && shown && (
+        <Panel
+          title="How your piece gets made"
+          lead="Each step, the workshop that does it, and what it adds. Extras you added are included; tap a dashed one to add it."
+        >
+          <PathGraph
+            option={shown}
+            leadName={brief.lead.name}
+            editable={editable && !pending}
+            onToggleStep={toggleStep}
+            onPickChoice={pickChoice}
+          />
+          <StoryBox option={shown} link={{ token, countryCode }} />
+          <TimelineBox option={shown} />
+          <EstimateBox option={shown} compact fxLine={fxLine} />
+          <Nav pending={pending} back={() => go("details")} next={() => persist({}, "review")} nextLabel="Review" />
+        </Panel>
       )}
 
       {screen === "style" && (
@@ -291,8 +327,8 @@ function BriefPage({
           <Nav
             pending={pending}
             back={() => go(product ? "piece" : "workshops")}
-            next={() => persist({}, "review")}
-            nextLabel="Review"
+            next={() => persist({}, product ? "making" : "review")}
+            nextLabel={product ? "Next: how it's made" : "Review"}
           />
         </Panel>
       )}
@@ -304,7 +340,7 @@ function BriefPage({
           <Summary brief={brief} chosen={chosen} link={{ token, countryCode }} fxLine={fxLine} />
           <Nav
             pending={pending}
-            back={() => go("details")}
+            back={() => go(product ? "making" : "details")}
             next={() => persist({ submit: true }, "status")}
             nextLabel={brief.submitted_at ? "Send changes" : "Send my brief"}
           />
@@ -319,6 +355,9 @@ function BriefPage({
           link={{ token, countryCode }}
         />
       )}
+
+      </div>
+      </div>
 
       {error && (
         <Text className="text-ui-fg-error mt-4" data-testid="brief-error">
@@ -961,6 +1000,44 @@ function Progress({ steps, current, onJump }: { steps: StepDef[]; current: numbe
           </button>
         </li>
       ))}
+    </ol>
+  )
+}
+
+/** The same steps as Progress, stacked down the side, with the current one marked. */
+function VerticalSteps({ steps, current, onJump, free = false }: { steps: StepDef[]; current: number; onJump: (i: number) => void; free?: boolean }) {
+  return (
+    <ol className="sticky top-24 flex flex-col" aria-label="Steps" data-testid="brief-progress-vertical">
+      {steps.map((s, i) => {
+        const done = i < current
+        const now = i === current
+        return (
+          <li key={s.key} className="flex gap-3">
+            <div className="flex flex-col items-center">
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-small-semi ${
+                  now ? "bg-ui-bg-interactive text-ui-fg-on-color" : done ? "bg-ui-bg-highlight text-ui-fg-interactive" : "bg-ui-bg-subtle text-ui-fg-muted"
+                }`}
+                aria-hidden="true"
+              >
+                {done ? "✓" : i + 1}
+              </span>
+              {i < steps.length - 1 && <span className={`w-px flex-1 min-h-[28px] ${done ? "bg-ui-border-interactive" : "bg-ui-border-base"}`} />}
+            </div>
+            <button
+              type="button"
+              onClick={() => onJump(i)}
+              disabled={!done && !free}
+              aria-current={now ? "step" : undefined}
+              className="no-theme-radius pb-6 pt-1 text-left disabled:cursor-default"
+            >
+              <Text className={`text-small-regular ${now ? "text-ui-fg-base font-medium" : done ? "text-ui-fg-subtle underline" : "text-ui-fg-muted"}`}>
+                {s.label}
+              </Text>
+            </button>
+          </li>
+        )
+      })}
     </ol>
   )
 }
