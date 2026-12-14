@@ -252,9 +252,13 @@ const ShippingAddress = ({
         <Input
           label="Phone"
           name="shipping_address.phone"
+          type="tel"
           autoComplete="tel"
           value={formData["shipping_address.phone"]}
           onChange={handleChange}
+          required
+          pattern="(?:\D*\d){7,}\D*"
+          title="The courier needs a phone number to deliver."
           data-testid="shipping-phone-input"
         />
       </div>
