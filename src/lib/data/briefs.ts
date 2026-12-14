@@ -75,6 +75,8 @@ export type BriefStep = {
   optional?: boolean
   /** She added this extra; only then does it count in the estimate. */
   included?: boolean
+  /** Charged once for the whole order, not per piece (one dye lot per colour). */
+  per_order?: boolean
   /** The fibre inside this step's price (pashmina yarn): a share of it, never added to it. */
   fibre?: BriefFibre | null
   state: "estimated" | "ask" | "exploring"
@@ -86,6 +88,10 @@ export type BriefOptionEstimate = {
   per_piece_low: number
   per_piece_high: number
   setup_total: number
+  /** Extras charged once for the order (her colour), already inside total_low/high. */
+  once_low?: number
+  once_high?: number
+  once_steps?: string[]
   total_low: number | null
   total_high: number | null
   quantity: number | null

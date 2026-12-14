@@ -5,7 +5,7 @@ import { Alert, Button, Heading, IconButton, Input, Label, Text } from "@medusaj
 import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
-import { isLeftOut, money, optionMakers, optionPhotos, range, stepRange } from "./format"
+import { chargeUnit, isLeftOut, money, onceLine, optionMakers, optionPhotos, range, stepRange } from "./format"
 import { useLightbox } from "./lightbox"
 
 /**
@@ -140,7 +140,7 @@ export default function ProductLayout({
               <SwitchRow
                 key={s.id}
                 label={s.label}
-                help={[s.note, r ? `+≈ ${range(r.low, r.high, r.currency)} per piece` : "Price: we'll confirm"].filter(Boolean).join(" · ")}
+                help={[s.note, r ? `+≈ ${range(r.low, r.high, r.currency)} ${chargeUnit(s)}` : "Price: we'll confirm"].filter(Boolean).join(" · ")}
                 on={added}
                 disabled={disabled}
                 onToggle={() => onToggleStep(s, !added)}
@@ -442,6 +442,7 @@ function EstimateCard({ option, disclaimer, fxLine }: { option: BriefOption; dis
             <span className="text-base-regular text-ui-fg-subtle">per piece{e.complete ? "" : ", so far"}</span>
           </Text>
           {e.setup_total > 0 && <Text className="text-ui-fg-subtle">+ {money(e.setup_total, e.currency_code)} one-time setup</Text>}
+          {onceLine(e) && <Text className="text-ui-fg-subtle" data-testid="once-line">+ {onceLine(e)}</Text>}
           {e.quantity && e.total_low != null && e.total_high != null && (
             <Text>
               For {e.quantity} pieces: {range(e.total_low, e.total_high, e.currency_code)}
