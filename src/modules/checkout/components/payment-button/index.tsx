@@ -28,6 +28,9 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !gate &&
     (!cart ||
     !cart.shipping_address ||
+    // A courier refuses a booking with no phone (#2403: order #189 failed at
+    // Delhivery for exactly this). Pickup needs it too, to say it is ready.
+    !cart.shipping_address.phone?.trim() ||
     !cart.billing_address ||
     !cart.email ||
     (cart.shipping_methods?.length ?? 0) < 1)

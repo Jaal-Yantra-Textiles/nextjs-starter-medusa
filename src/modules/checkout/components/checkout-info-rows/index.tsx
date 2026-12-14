@@ -106,6 +106,14 @@ export default function CheckoutInfoRows({
             </span>
             <div className="flex flex-col">
               <h2 className="h2-docs text-ui-fg-muted">Contact</h2>
+              {addr && !addr.phone?.trim() && (
+                <span
+                  className="txt-small text-rose-500"
+                  data-testid="checkout-contacts-phone-missing"
+                >
+                  Add a phone number for the courier
+                </span>
+              )}
               {hasContacts && (
                 <span className="txt-small text-ui-fg-base flex gap-x-2">
                   {buyerName && <span>{buyerName}</span>}

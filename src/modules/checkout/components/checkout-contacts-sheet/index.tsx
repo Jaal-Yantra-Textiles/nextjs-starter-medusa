@@ -126,9 +126,13 @@ export default function CheckoutContactsSheet({
           <Input
             label="Phone"
             name="phone"
+            type="tel"
             autoComplete="tel"
             value={formData.phone}
             onChange={handleChange}
+            required
+            pattern="(?:\D*\d){7,}\D*"
+            title="The courier needs a phone number to deliver."
             data-testid="shipping-phone-input"
           />
 
@@ -170,9 +174,13 @@ export default function CheckoutContactsSheet({
               <Input
                 label="Phone"
                 name="recipient_phone"
+                type="tel"
                 autoComplete="tel"
                 value={formData.recipient_phone}
                 onChange={handleChange}
+                required
+                pattern="(?:\D*\d){7,}\D*"
+                title="The courier needs the recipient's phone number to deliver."
               />
             </div>
           )}
