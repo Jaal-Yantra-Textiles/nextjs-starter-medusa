@@ -39,6 +39,18 @@ write_files:
       	}
       }
 
+      # kindhealth.tech (jyt#2636): the Melbourne site box (10.20.1.212:3000, same
+      # VCN; OCI rule allows 3000 from 10.20.2.0/24) behind Anubis.
+      kindhealth.tech {
+      	redir https://www.kindhealth.tech{uri} 308
+      }
+
+      www.kindhealth.tech {
+      	reverse_proxy 127.0.0.1:8923 {
+      		header_up X-Real-Ip {remote_host}
+      	}
+      }
+
       https:// {
       	tls {
       		on_demand
@@ -54,6 +66,15 @@ write_files:
       		redir https://www.{host}{uri} 301
       	}
       }
+  # Anubis env (the ED25519 key is generated in runcmd, never in git).
+  - path: /etc/anubis/kindhealth.env.base
+    permissions: "0600"
+    content: |
+      BIND=127.0.0.1:8923
+      METRICS_BIND=127.0.0.1:9091
+      TARGET=http://10.20.1.212:3000
+      DIFFICULTY=4
+      SERVE_ROBOTS_TXT=0
   - path: /etc/caddy/apex/aurumkashmir.com
     content: ""
 runcmd:
@@ -61,4 +82,9 @@ runcmd:
   - iptables -I INPUT 5 -m state --state NEW -p tcp --dport 80 -j ACCEPT
   - iptables -I INPUT 5 -m state --state NEW -p tcp --dport 443 -j ACCEPT
   - netfilter-persistent save
+  # Anubis 1.29.0 (MIT, github.com/TecharoHQ/anubis), checksum-pinned.
+  - curl -fsSLo /tmp/anubis.deb https://github.com/TecharoHQ/anubis/releases/download/v1.29.0/anubis_1.29.0_arm64.deb
+  - echo "37f001b9e76807aac00fd305508ea8ab56afd8ac99817af007f15a0263d2bb1a  /tmp/anubis.deb" | sha256sum -c - && dpkg -i /tmp/anubis.deb
+  - (cat /etc/anubis/kindhealth.env.base; echo "ED25519_PRIVATE_KEY_HEX=$(openssl rand -hex 32)") > /etc/anubis/kindhealth.env && chmod 600 /etc/anubis/kindhealth.env
+  - systemctl enable --now anubis@kindhealth
   - systemctl restart caddy

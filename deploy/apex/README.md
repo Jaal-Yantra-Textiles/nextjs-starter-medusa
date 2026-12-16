@@ -22,3 +22,14 @@ Partner DNS: `A @ -> 161.33.87.30` and `CNAME www -> mt.cicilabel.com`.
 
 The IP must never change: partners have it in their DNS. Keep the public IP
 **reserved** and reattach it to any replacement instance.
+
+## kindhealth.tech (served, not just redirected)
+
+`kindhealth.tech` DNS is at Spaceship (not Cloudflare): `A @` and `A www` →
+161.33.87.30. Caddy sends `www.kindhealth.tech` to **Anubis** (open-source bot
+check, `anubis@kindhealth`, `/etc/anubis/kindhealth.env`, listens on
+127.0.0.1:8923), which proxies to the Melbourne site box over the private
+network (`10.20.1.212:3000`; web-jyt compose binds that address; OCI security
+list `jyt-web-subnet` allows TCP 3000 from 10.20.2.0/24 only). The bare domain
+308s to www. Browsers solve a small proof-of-work once; verified search
+crawlers pass; a fake Googlebot UA is challenged.
