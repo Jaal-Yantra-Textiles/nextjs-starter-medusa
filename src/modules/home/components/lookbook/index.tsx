@@ -34,7 +34,8 @@ export default function Lookbook({
             // On wide screens the big photo plus four small ones fill two
             // rows of four. Photos after that wrap; stretch the last row so
             // one or two photos do not sit alone at the left.
-            const rest = big ? shots.length - 5 : shots.length
+            // Whether the mosaic HAS a big photo, not whether this one is it.
+            const rest = shots.length >= 3 ? shots.length - 5 : shots.length
             const leftover = rest > 0 ? rest % 4 : 0
             const inLastRow = leftover > 0 && i >= shots.length - leftover
             const stretch =
