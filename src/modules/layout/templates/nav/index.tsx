@@ -5,18 +5,23 @@ import { listLocales } from "@lib/data/locales"
 import { getLocale } from "@lib/data/locale-actions"
 import { StoreRegion } from "@medusajs/types"
 import { STORE_NAME } from "@lib/constants"
-import { WebsiteTheme } from "@lib/data/website"
+import { HeaderLayout, WebsiteTheme } from "@lib/data/website"
 import { MagnifyingGlass } from "@medusajs/icons"
 import { clx } from "@medusajs/ui"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
+import DesktopMenu from "@modules/layout/components/desktop-menu"
 import SideMenu from "@modules/layout/components/side-menu"
+import { buildMenu } from "@modules/layout/lib/build-menu"
+
+const HEADER_LAYOUTS: HeaderLayout[] = ["classic", "inline", "stacked", "minimal"]
 
 export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
-  const [regions, locales, currentLocale] = await Promise.all([
+  const [regions, locales, currentLocale, menu] = await Promise.all([
     listRegions().then((regions: StoreRegion[]) => regions),
     listLocales(),
     getLocale(),
+    buildMenu(theme),
   ])
 
   const storeName = theme?.branding?.store_name || STORE_NAME
@@ -27,9 +32,138 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
   const showAccountLink = nav?.show_account_link ?? true
   const showCartIcon = nav?.show_cart_icon ?? true
   const showSearch = nav?.show_search ?? false
+  const requested = theme?.layout?.header
+  const layout: HeaderLayout =
+    requested && HEADER_LAYOUTS.includes(requested) ? requested : "classic"
+
+  const sideMenu = (
+    <SideMenu
+      regions={regions}
+      locales={locales}
+      currentLocale={currentLocale}
+      theme={theme}
+      items={menu}
+    />
+  )
+
+  const logo = (size: "normal" | "large" = "normal") => (
+    <LocalizedClientLink
+      href="/"
+      className={clx(
+        "hover:text-ui-fg-base uppercase",
+        size === "large" ? "txt-compact-xlarge-plus small:text-2xl tracking-[0.2em]" : "txt-compact-xlarge-plus"
+      )}
+      data-testid="nav-store-link"
+    >
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt={storeName}
+          className={clx("object-contain", size === "large" ? "h-8 small:h-12" : "h-8")}
+        />
+      ) : (
+        storeName
+      )}
+    </LocalizedClientLink>
+  )
 
   // Search and cart wrappers are always rendered so the bridge can toggle
   // them with a simple `hidden` class swap — no client-side reconstruction.
+  const icons = (
+    <div className="flex items-center gap-x-6 h-full">
+      <div className="hidden small:flex items-center gap-x-6 h-full">
+        {showAccountLink && (
+          <LocalizedClientLink
+            className="hover:text-ui-fg-base"
+            href="/account"
+            data-testid="nav-account-link"
+          >
+            Account
+          </LocalizedClientLink>
+        )}
+        <LocalizedClientLink
+          href="/store"
+          className={clx(
+            "hover:text-ui-fg-base items-center",
+            showSearch ? "flex" : "hidden"
+          )}
+          data-nav-search=""
+          aria-label="Search"
+        >
+          <MagnifyingGlass />
+        </LocalizedClientLink>
+      </div>
+      <div
+        className={clx("flex items-center", !showCartIcon && "hidden")}
+        data-nav-cart-wrapper=""
+      >
+        <Suspense
+          fallback={
+            <LocalizedClientLink
+              className="hover:text-ui-fg-base flex gap-2"
+              href="/cart"
+              data-testid="nav-cart-link"
+            >
+              Cart (0)
+            </LocalizedClientLink>
+          }
+        >
+          <CartButton />
+        </Suspense>
+      </div>
+    </div>
+  )
+
+  let bar: React.ReactNode
+  if (layout === "inline") {
+    bar = (
+      <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center gap-x-10 w-full h-full text-small-regular">
+        <div className="small:hidden h-full">{sideMenu}</div>
+        <div className="flex items-center h-full">{logo()}</div>
+        <div className="flex-1 h-full">
+          <DesktopMenu items={menu} />
+        </div>
+        {icons}
+      </nav>
+    )
+  } else if (layout === "stacked") {
+    bar = (
+      <nav className="txt-xsmall-plus text-ui-fg-subtle w-full text-small-regular">
+        <div className="content-container flex items-center justify-between h-16 small:h-20">
+          <div className="flex-1 basis-0 h-full flex items-center">
+            <div className="small:hidden h-full">{sideMenu}</div>
+          </div>
+          <div className="flex items-center h-full">{logo("large")}</div>
+          <div className="flex-1 basis-0 h-full flex justify-end">{icons}</div>
+        </div>
+        <div className="hidden small:block border-t border-ui-border-base">
+          <div className="content-container h-11">
+            <DesktopMenu items={menu} align="center" />
+          </div>
+        </div>
+      </nav>
+    )
+  } else if (layout === "minimal") {
+    bar = (
+      <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center justify-between w-full h-full text-small-regular">
+        <div className="flex items-center h-full">{logo()}</div>
+        <div className="flex items-center gap-x-6 h-full">
+          {icons}
+          <div className="h-full">{sideMenu}</div>
+        </div>
+      </nav>
+    )
+  } else {
+    bar = (
+      <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center justify-between w-full h-full text-small-regular">
+        <div className="flex-1 basis-0 h-full flex items-center">
+          <div className="h-full">{sideMenu}</div>
+        </div>
+        <div className="flex items-center h-full">{logo()}</div>
+        <div className="flex-1 basis-0 h-full flex justify-end">{icons}</div>
+      </nav>
+    )
+  }
 
   return (
     <div
@@ -37,87 +171,17 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
       data-theme-section="nav"
       data-nav-sticky={sticky ? "true" : "false"}
       data-nav-style={navStyle}
+      data-nav-layout={layout}
     >
       <header
         className={clx(
-          "relative h-16 mx-auto duration-200",
+          "relative mx-auto duration-200",
+          layout === "stacked" ? "h-auto" : "h-16",
           navStyle === "transparent" ? "" : "bg-white",
           navStyle === "bordered" && "border-b border-ui-border-base"
         )}
       >
-        <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center justify-between w-full h-full text-small-regular">
-          <div className="flex-1 basis-0 h-full flex items-center">
-            <div className="h-full">
-              <SideMenu
-                regions={regions}
-                locales={locales}
-                currentLocale={currentLocale}
-                theme={theme}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center h-full">
-            <LocalizedClientLink
-              href="/"
-              className="txt-compact-xlarge-plus hover:text-ui-fg-base uppercase"
-              data-testid="nav-store-link"
-            >
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={storeName}
-                  className="h-8 object-contain"
-                />
-              ) : (
-                storeName
-              )}
-            </LocalizedClientLink>
-          </div>
-
-          <div className="flex items-center gap-x-6 h-full flex-1 basis-0 justify-end">
-            <div className="hidden small:flex items-center gap-x-6 h-full">
-              {showAccountLink && (
-                <LocalizedClientLink
-                  className="hover:text-ui-fg-base"
-                  href="/account"
-                  data-testid="nav-account-link"
-                >
-                  Account
-                </LocalizedClientLink>
-              )}
-              <LocalizedClientLink
-                href="/store"
-                className={clx(
-                  "hover:text-ui-fg-base items-center",
-                  showSearch ? "flex" : "hidden"
-                )}
-                data-nav-search=""
-                aria-label="Search"
-              >
-                <MagnifyingGlass />
-              </LocalizedClientLink>
-            </div>
-            <div
-              className={clx("flex items-center", !showCartIcon && "hidden")}
-              data-nav-cart-wrapper=""
-            >
-              <Suspense
-                fallback={
-                  <LocalizedClientLink
-                    className="hover:text-ui-fg-base flex gap-2"
-                    href="/cart"
-                    data-testid="nav-cart-link"
-                  >
-                    Cart (0)
-                  </LocalizedClientLink>
-                }
-              >
-                <CartButton />
-              </Suspense>
-            </div>
-          </div>
-        </nav>
+        {bar}
       </header>
     </div>
   )

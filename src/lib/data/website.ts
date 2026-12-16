@@ -15,6 +15,14 @@ export type AnimationType =
   | "zoom-in"
   | "zoom-out"
 
+export type HeaderLayout = "classic" | "inline" | "stacked" | "minimal"
+
+export type NavLink = {
+  label: string
+  href: string
+  children?: Array<{ label: string; href: string }>
+}
+
 export type WebsiteTheme = {
   branding?: {
     logo_url?: string
@@ -66,8 +74,21 @@ export type WebsiteTheme = {
     /** Any CSS length — "60vh", "480px". Defaults to 75vh when unset. */
     min_height?: string
   }
+  /** Named style kit last applied (jyt#2636 theme kits). Informational. */
+  kit?: string
+  /** Structural layout choices. Unset = today's layout. */
+  layout?: {
+    /**
+     * classic: menu button left, logo centred, icons right (default).
+     * inline: logo left, links in the bar with drop-downs, icons right.
+     * stacked: big centred logo row, links row underneath.
+     * minimal: logo left, icons and menu button right.
+     */
+    header?: HeaderLayout
+  }
   navigation?: {
-    links?: Array<{ label: string; href: string }>
+    /** Menu links; `children` render as a drop-down (one level). */
+    links?: NavLink[]
     show_account_link?: boolean
     show_cart_icon?: boolean
     show_search?: boolean
