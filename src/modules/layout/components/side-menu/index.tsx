@@ -6,7 +6,7 @@ import { Text, clx, useToggleState } from "@medusajs/ui"
 import { Fragment, useMemo } from "react"
 
 import { STORE_NAME } from "@lib/constants"
-import { WebsiteTheme } from "@lib/data/website"
+import { NavLink, WebsiteTheme } from "@lib/data/website"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CountrySelect from "../country-select"
 import LanguageSelect from "../language-select"
@@ -25,19 +25,22 @@ type SideMenuProps = {
   locales: Locale[] | null
   currentLocale: string | null
   theme?: WebsiteTheme | null
+  /** The shop's menu (buildMenu). Falls back to theme links, then defaults. */
+  items?: NavLink[]
 }
 
-const SideMenu = ({ regions, locales, currentLocale, theme }: SideMenuProps) => {
+const SideMenu = ({ regions, locales, currentLocale, theme, items }: SideMenuProps) => {
   const countryToggleState = useToggleState()
   const languageToggleState = useToggleState()
 
-  const menuItems = useMemo(() => {
+  const menuItems = useMemo((): NavLink[] => {
+    if (items && items.length > 0) return items
     const themeLinks = theme?.navigation?.links
     if (themeLinks && themeLinks.length > 0) {
       return themeLinks
     }
     return DEFAULT_MENU_ITEMS
-  }, [theme?.navigation?.links])
+  }, [items, theme?.navigation?.links])
 
   const showAccountLink = theme?.navigation?.show_account_link ?? true
   const storeName = theme?.branding?.store_name || STORE_NAME
@@ -85,7 +88,7 @@ const SideMenu = ({ regions, locales, currentLocale, theme }: SideMenuProps) => 
                         <XMark />
                       </button>
                     </div>
-                    <ul className="flex flex-col gap-6 items-start justify-start">
+                    <ul className="flex flex-col gap-6 items-start justify-start overflow-y-auto">
                       {menuItems.map((item) => {
                         if (
                           item.href === "/account" &&
@@ -94,7 +97,7 @@ const SideMenu = ({ regions, locales, currentLocale, theme }: SideMenuProps) => 
                           return null
                         }
                         return (
-                          <li key={item.label}>
+                          <li key={`${item.label}-${item.href}`}>
                             <LocalizedClientLink
                               href={item.href}
                               className="text-3xl leading-10 hover:text-ui-fg-disabled"
@@ -103,6 +106,21 @@ const SideMenu = ({ regions, locales, currentLocale, theme }: SideMenuProps) => 
                             >
                               {item.label}
                             </LocalizedClientLink>
+                            {!!item.children?.length && (
+                              <ul className="mt-2 ml-1 flex flex-col gap-2">
+                                {item.children.map((child) => (
+                                  <li key={`${child.label}-${child.href}`}>
+                                    <LocalizedClientLink
+                                      href={child.href}
+                                      className="text-base hover:text-ui-fg-disabled"
+                                      onClick={close}
+                                    >
+                                      {child.label}
+                                    </LocalizedClientLink>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                           </li>
                         )
                       })}

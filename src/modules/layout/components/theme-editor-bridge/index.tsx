@@ -23,6 +23,8 @@ type ThemeEditorMessage =
         | "testimonials"
         | "banner"
         | "newsletter"
+        | "layout"
+        | "kit"
       data: Record<string, unknown>
     }
 
@@ -532,6 +534,13 @@ export default function ThemeEditorBridge() {
             break
           case "navigation":
             updateNavigation(msg.data)
+            // Links (and their drop-downs) change the header's structure.
+            if (msg.data && "links" in msg.data) scheduleReload()
+            break
+          case "layout":
+          case "kit":
+            // Header layout / style kit swap the header markup: reload.
+            scheduleReload()
             break
           case "hero":
             updateHero(msg.data)
@@ -567,7 +576,7 @@ export default function ThemeEditorBridge() {
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [updateColors, updateBranding, updateButtons, updateNavigation, updateHero, updateFooter, updateAnimations, updateTypography, updateSectionText, updateHomeSections, updateProductPage, updateCart])
+  }, [updateColors, updateBranding, updateButtons, updateNavigation, updateHero, updateFooter, updateAnimations, updateTypography, updateSectionText, updateHomeSections, updateProductPage, updateCart, scheduleReload])
 
   // Inject editor outline styles for sections
   useEffect(() => {
