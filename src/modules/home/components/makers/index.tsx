@@ -19,7 +19,7 @@ const SAMPLE: Maker[] = [
 const initials = (name?: string) =>
   (name || "")
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((w) => w && !/^(and|of|the|&)$/i.test(w))
     .map((n) => n[0])
     .join("")
     .slice(0, 2)
@@ -57,20 +57,27 @@ export default function Makers({
           {makers.map((m, i) => {
             const card = (
               <div className="h-full flex flex-col bg-ui-bg-base rounded-lg overflow-hidden border border-ui-border-base">
-                <div className="relative aspect-[4/5] bg-ui-bg-component">
-                  {m.image_url ? (
+                {/* A photo gets a tall frame; without one, a small initials
+                    badge, so a card is not mostly an empty grey box. */}
+                {m.image_url ? (
+                  <div className="relative aspect-[4/5] bg-ui-bg-component">
                     <img
                       src={m.image_url}
                       alt={m.name || ""}
                       className="absolute inset-0 w-full h-full object-cover"
                       loading="lazy"
                     />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-4xl text-theme-primary/60">
+                  </div>
+                ) : (
+                  <div className="px-5 small:px-6 pt-5 small:pt-6">
+                    <div
+                      aria-hidden
+                      className="w-12 h-12 rounded-full border border-theme-primary text-theme-primary flex items-center justify-center text-sm font-medium"
+                    >
                       {initials(m.name)}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
                 <div className="p-5 small:p-6 flex flex-col gap-1 flex-1">
                   <h3 className="text-lg font-semibold text-ui-fg-base">{m.name}</h3>
                   {(m.craft || m.place) && (

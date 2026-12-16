@@ -31,6 +31,18 @@ export default function Lookbook({
         <div className="grid grid-cols-2 medium:grid-cols-4 auto-rows-[180px] small:auto-rows-[220px] gap-3 small:gap-4">
           {shots.map((s, i) => {
             const big = i === 0 && shots.length >= 3
+            // On wide screens the big photo plus four small ones fill two
+            // rows of four. Photos after that wrap; stretch the last row so
+            // one or two photos do not sit alone at the left.
+            const rest = big ? shots.length - 5 : shots.length
+            const leftover = rest > 0 ? rest % 4 : 0
+            const inLastRow = leftover > 0 && i >= shots.length - leftover
+            const stretch =
+              inLastRow && leftover === 1
+                ? "medium:col-span-4"
+                : inLastRow && leftover === 2
+                  ? "medium:col-span-2"
+                  : ""
             const tile = (
               <div className="group relative w-full h-full rounded-lg overflow-hidden bg-ui-bg-subtle">
                 {s.image_url ? (
@@ -52,7 +64,7 @@ export default function Lookbook({
                 )}
               </div>
             )
-            const cls = big ? "col-span-2 row-span-2" : ""
+            const cls = big ? "col-span-2 row-span-2" : stretch
             return s.link ? (
               <SectionLink key={i} href={s.link} className={`block ${cls}`}>
                 {tile}
