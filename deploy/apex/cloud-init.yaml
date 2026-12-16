@@ -1,0 +1,49 @@
+#cloud-config
+# jyt-apex: redirects partner BARE domains to their www (which the Cloudflare
+# router serves). Partners point `A @` here. Certificates are issued on demand,
+# only for domains listed in /etc/caddy/apex/ (one empty file per domain).
+package_update: true
+packages: [caddy]
+write_files:
+  - path: /etc/caddy/Caddyfile
+    content: |
+      {
+      	on_demand_tls {
+      		ask http://127.0.0.1:5555/check
+      	}
+      }
+
+      # Allow-list: 200 only when /etc/caddy/apex/<domain> exists.
+      http://127.0.0.1:5555 {
+      	bind 127.0.0.1
+      	root * /etc/caddy/apex
+      	@ok file {
+      		try_files {query.domain}
+      	}
+      	respond @ok 200
+      	respond 404
+      }
+
+      https:// {
+      	tls {
+      		on_demand
+      	}
+      	redir https://www.{host}{uri} 301
+      }
+
+      http:// {
+      	handle /healthz {
+      		respond "ok" 200
+      	}
+      	handle {
+      		redir https://www.{host}{uri} 301
+      	}
+      }
+  - path: /etc/caddy/apex/aurumkashmir.com
+    content: ""
+runcmd:
+  # Oracle's Ubuntu image ends INPUT with a REJECT at rule 5; insert ABOVE it.
+  - iptables -I INPUT 5 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+  - iptables -I INPUT 5 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+  - netfilter-persistent save
+  - systemctl restart caddy

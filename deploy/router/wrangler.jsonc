@@ -1,0 +1,20 @@
+{
+  // Partner-store router on Cloudflare (jyt#2636): the free-plan replacement
+  // for the Vercel `storefront-shared` router, for NEW partner domains.
+  // Partner domains attach as Cloudflare for SaaS custom hostnames on the
+  // cicilabel.com zone (CNAME -> mt.cicilabel.com); the backend's
+  // cloudflare-workers-provider adds one Worker route per hostname.
+  "name": "jyt-sf-router",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "vars": {
+    "ORIGIN_URL": "https://sf-origin.jaalyantra.com",
+    "STANDBY_URL": "https://sf-standby.cicilabel.com",
+    // The redirects Vercel's project domains did (www -> apex etc.).
+    "REDIRECT_HOSTS": { "www.sila.you": "sila.you" }
+  },
+  // Secret (wrangler secret put): ORIGIN_PROXY_SECRET, the same value as the
+  // origin's (SSM /jyt/sf-origin/ORIGIN_PROXY_SECRET).
+  "observability": { "enabled": true }
+}
