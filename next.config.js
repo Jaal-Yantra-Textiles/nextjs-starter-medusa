@@ -71,6 +71,12 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   images: {
+    // Origin build only: photos are resized by THIS server, not Vercel's
+    // optimizer (the Hobby plan includes 5K transformations a month). The
+    // proxy matcher skips _next/image, so the origin lock does not apply.
+    ...(process.env.ORIGIN_ASSET_PREFIX
+      ? { path: `${process.env.ORIGIN_ASSET_PREFIX.replace(/\/+$/, "")}/_next/image` }
+      : {}),
     minimumCacheTTL: 2592000, // 30 days — reduces Vercel image optimization cache writes
     formats: ["image/avif", "image/webp"],
     // Next 16 allows only quality 75 by default and coerces anything else to
