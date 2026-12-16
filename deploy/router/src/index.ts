@@ -11,6 +11,8 @@
  * Kept tiny on purpose: the Workers free plan allows 10 ms CPU per request.
  */
 type Env = {
+  /** host -> canonical host, e.g. {"www.sila.you":"sila.you"} (308, path kept). */
+  REDIRECT_HOSTS?: Record<string, string>
   ORIGIN_URL: string
   STANDBY_URL?: string
   ORIGIN_PROXY_SECRET: string
@@ -47,6 +49,12 @@ const RETRYABLE = new Set([502, 503, 504])
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (!env.ORIGIN_PROXY_SECRET) return new Response("Router not configured", { status: 500 })
+    const inUrl = new URL(request.url)
+    const canonical = env.REDIRECT_HOSTS?.[inUrl.hostname.toLowerCase()]
+    if (canonical) {
+      inUrl.hostname = canonical
+      return Response.redirect(inUrl.toString(), 308)
+    }
     const country = (request as any).cf?.country as string | undefined
     const idempotent = request.method === "GET" || request.method === "HEAD"
     try {
