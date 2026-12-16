@@ -8,6 +8,10 @@ import TextWithImage from "@modules/home/components/text-with-image"
 import Testimonials from "@modules/home/components/testimonials"
 import Banner from "@modules/home/components/banner"
 import Newsletter from "@modules/home/components/newsletter"
+import ProcessSteps from "@modules/home/components/process-steps"
+import Makers from "@modules/home/components/makers"
+import Faq from "@modules/home/components/faq"
+import Lookbook from "@modules/home/components/lookbook"
 import AnimatedSection from "@modules/home/components/animated-section"
 import { listCollections } from "@lib/data/collections"
 import { listCategories } from "@lib/data/categories"
@@ -206,6 +210,30 @@ export default async function Home(props: {
         return (
           <AnimatedSection key="newsletter" animation={sectionAnimation} delay={delay}>
             <Newsletter theme={theme} isThemeEditor={isThemeEditor} />
+          </AnimatedSection>
+        )
+      case "process_steps":
+        return (
+          <AnimatedSection key="process_steps" animation={sectionAnimation} delay={delay}>
+            <ProcessSteps theme={theme} isThemeEditor={isThemeEditor} />
+          </AnimatedSection>
+        )
+      case "makers":
+        return (
+          <AnimatedSection key="makers" animation={sectionAnimation} delay={delay}>
+            <Makers theme={theme} isThemeEditor={isThemeEditor} />
+          </AnimatedSection>
+        )
+      case "faq":
+        return (
+          <AnimatedSection key="faq" animation={sectionAnimation} delay={delay}>
+            <Faq theme={theme} isThemeEditor={isThemeEditor} />
+          </AnimatedSection>
+        )
+      case "lookbook":
+        return (
+          <AnimatedSection key="lookbook" animation={sectionAnimation} delay={delay}>
+            <Lookbook theme={theme} isThemeEditor={isThemeEditor} />
           </AnimatedSection>
         )
       default:

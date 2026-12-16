@@ -120,6 +120,10 @@ export type WebsiteTheme = {
       | "testimonials"
       | "banner"
       | "newsletter"
+      | "process_steps"
+      | "makers"
+      | "faq"
+      | "lookbook"
     >
     trust_banner?: {
       items?: Array<{ icon?: string; text: string }>
@@ -158,6 +162,36 @@ export type WebsiteTheme = {
       description?: string
       placeholder?: string
       button_text?: string
+    }
+    /** How it's made: numbered steps, up to 6. */
+    process_steps?: {
+      heading?: string
+      subheading?: string
+      items?: Array<{ title?: string; description?: string; image_url?: string }>
+    }
+    /** Meet the makers: up to 12 people behind the pieces. */
+    makers?: {
+      heading?: string
+      subheading?: string
+      items?: Array<{
+        name?: string
+        place?: string
+        craft?: string
+        bio?: string
+        image_url?: string
+        link?: string
+      }>
+    }
+    /** Questions that open and close, up to 20. */
+    faq?: {
+      heading?: string
+      items?: Array<{ question?: string; answer?: string }>
+    }
+    /** A photo mosaic, up to 12, each optionally linked. */
+    lookbook?: {
+      heading?: string
+      subheading?: string
+      items?: Array<{ image_url?: string; caption?: string; link?: string }>
     }
   }
   product_page?: {
