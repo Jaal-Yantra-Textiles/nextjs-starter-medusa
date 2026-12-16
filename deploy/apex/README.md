@@ -10,8 +10,11 @@ address is a Cloudflare custom hostname served by `jyt-sf-router`.
 Partner DNS: `A @ -> 161.33.87.30` and `CNAME www -> mt.cicilabel.com`.
 
 - Certificates: Let's Encrypt, issued on demand on the first HTTPS visit, **only**
-  for domains with an (empty) file in `/etc/caddy/apex/`. Add a partner:
-  `sudo touch /etc/caddy/apex/<domain>` (no reload needed).
+  for allowed domains. Allowed = an (empty) file in `/etc/caddy/apex/`, or the
+  backend says yes: `GET https://v3.jaalyantra.com/web/storefront/apex-allowed?domain=<domain>`
+  returns 200 when the domain (or its www) is a partner's connected custom
+  domain (jyt#2636). So connecting the domain on the partner is enough; the
+  file is only an override (`sudo touch /etc/caddy/apex/<domain>`, no reload).
 - Health: `http://161.33.87.30/healthz` → `ok`.
 - Network: subnet `jyt-apex-subnet` (10.20.2.0/24) in `jyt-web-vcn`, security
   list `jyt-apex-sl`: 80/443 from anywhere, 22 from one admin /32.

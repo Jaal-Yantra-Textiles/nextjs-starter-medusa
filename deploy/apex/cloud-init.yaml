@@ -1,7 +1,8 @@
 #cloud-config
 # jyt-apex: redirects partner BARE domains to their www (which the Cloudflare
 # router serves). Partners point `A @` here. Certificates are issued on demand,
-# only for domains listed in /etc/caddy/apex/ (one empty file per domain).
+# only for domains listed in /etc/caddy/apex/ (one empty file per domain) or
+# connected to a partner in the backend (/web/storefront/apex-allowed).
 package_update: true
 packages: [caddy]
 write_files:
@@ -13,15 +14,29 @@ write_files:
       	}
       }
 
-      # Allow-list: 200 only when /etc/caddy/apex/<domain> exists.
+      # Allow-list: 200 when /etc/caddy/apex/<domain> exists, otherwise the
+      # backend decides (a partner's connected custom domain, jyt#2636). The
+      # file check stays first so listed domains still get certificates when
+      # the backend is down.
       http://127.0.0.1:5555 {
       	bind 127.0.0.1
       	root * /etc/caddy/apex
       	@ok file {
       		try_files {query.domain}
       	}
-      	respond @ok 200
-      	respond 404
+      	handle @ok {
+      		respond 200
+      	}
+      	handle {
+      		rewrite * /web/storefront/apex-allowed?domain={query.domain}
+      		reverse_proxy https://v3.jaalyantra.com {
+      			header_up Host v3.jaalyantra.com
+      			transport http {
+      				dial_timeout 3s
+      				response_header_timeout 5s
+      			}
+      		}
+      	}
       }
 
       https:// {
