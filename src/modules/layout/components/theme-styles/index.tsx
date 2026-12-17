@@ -44,7 +44,11 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
     rules.push(`body { ${typography.font_family ? `font-family: var(--theme-font-family);` : ""} ${typography.base_font_size ? `font-size: var(--theme-base-font-size);` : ""} }`)
   }
   if (typography?.heading_font_family || typography?.heading_weight) {
-    rules.push(`h1, h2, h3, h4, h5, h6 { ${typography.heading_font_family ? `font-family: var(--theme-heading-font-family);` : ""} ${typography.heading_weight ? `font-weight: var(--theme-heading-weight);` : ""} }`)
+    // `:is(h1…h6)[class]` outranks one utility class. Medusa's <Heading> puts
+    // `font-sans font-medium` on the element (font-sans = Inter), which beat a
+    // bare `h1` rule, so the hero and every <Heading> ignored the theme's
+    // heading font (jyt#2636).
+    rules.push(`h1, h2, h3, h4, h5, h6, :is(h1, h2, h3, h4, h5, h6)[class] { ${typography.heading_font_family ? `font-family: var(--theme-heading-font-family);` : ""} ${typography.heading_weight ? `font-weight: var(--theme-heading-weight);` : ""} }`)
   }
   // Apply button radius to native buttons and link-buttons that opt in.
   // Components can opt out with the .no-theme-radius class on a per-button basis.
