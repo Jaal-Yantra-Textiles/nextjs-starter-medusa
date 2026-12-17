@@ -8,8 +8,13 @@
  *  - on a network error or 502/503/504 from the primary, retries an idempotent
  *    request once on the Cloudflare standby.
  *
+ *  - turns away scanners and scripted scrapers before they reach the origin
+ *    (./filter.ts): each page the origin renders also calls the API.
+ *
  * Kept tiny on purpose: the Workers free plan allows 10 ms CPU per request.
  */
+import { screen } from "./filter"
+
 type Env = {
   /** host -> canonical host, e.g. {"www.sila.you":"sila.you"} (308, path kept). */
   REDIRECT_HOSTS?: Record<string, string>
@@ -54,6 +59,13 @@ export default {
     if (canonical) {
       inUrl.hostname = canonical
       return Response.redirect(inUrl.toString(), 308)
+    }
+    const verdict = screen(inUrl.pathname, request.headers.get("user-agent"))
+    if (verdict.block) {
+      return new Response(verdict.status === 404 ? "Not found" : "Forbidden", {
+        status: verdict.status,
+        headers: { "x-jyt-blocked": verdict.reason, "cache-control": "public, max-age=3600" },
+      })
     }
     const country = (request as any).cf?.country as string | undefined
     const idempotent = request.method === "GET" || request.method === "HEAD"
