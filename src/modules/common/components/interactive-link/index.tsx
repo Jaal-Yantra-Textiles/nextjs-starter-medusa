@@ -21,10 +21,14 @@ const InteractiveLink = ({
       onClick={onClick}
       {...props}
     >
-      <Text className="text-ui-fg-interactive">{children}</Text>
+      {/* The shop's theme colour, not Medusa's stock blue ("View all" read as
+          a stray link on themed shops, jyt#2636). Unthemed shops keep the blue. */}
+      <Text className="text-[color:var(--theme-primary,var(--fg-interactive))]">
+        {children}
+      </Text>
       <ArrowUpRightMini
         className="group-hover:rotate-45 ease-in-out duration-150"
-        color="var(--fg-interactive)"
+        color="var(--theme-primary, var(--fg-interactive))"
       />
     </LocalizedClientLink>
   )
