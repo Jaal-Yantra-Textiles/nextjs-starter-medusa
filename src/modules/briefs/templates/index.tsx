@@ -812,8 +812,8 @@ const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day:
 /**
  * "What's in the price", as questions she would ask. The split follows the
  * path she picked: each counted step's figure, and inside a step the fibre's
- * share (yarn by weight at the rate we track) with the making as the rest.
- * Shares of the estimate, never added to it.
+ * share (yarn by weight at the rate we track), the base piece, and the hand
+ * work on top (days at a day rate). Shares of the estimate, never added to it.
  */
 function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: string }) {
   const e = option.estimate
@@ -823,16 +823,34 @@ function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: str
     const r = stepRange(s)
     if (!r) continue
     const who = stepMakers(s).map((c) => c.partner.name).join(" or ")
-    const f = s.fibre
-    if (f && f.cost != null && f.cost < r.low) {
+    const f = s.fibre && s.fibre.cost != null && s.fibre.cost < r.low ? s.fibre : null
+    const fibreCost = f?.cost ?? 0
+    const w = s.work && s.work.cost < r.low - fibreCost ? s.work : null
+    if (f || w) {
+      if (f) {
+        rows.push({
+          label: f.name,
+          detail: `${f.grams} g at ${money(f.per_kg ?? 0, r.currency)} a kg`,
+          low: fibreCost,
+          high: fibreCost,
+          fibre: true,
+        })
+      }
+      const share = fibreCost + (w?.cost ?? 0)
       rows.push({
-        label: f.name,
-        detail: `${f.grams} g at ${money(f.per_kg ?? 0, r.currency)} a kg`,
-        low: f.cost,
-        high: f.cost,
-        fibre: true,
+        label: w ? "Base piece" : `${s.technique_label || s.label}, the work`,
+        detail: w ? [s.label, who].filter(Boolean).join(" · ") : who,
+        low: r.low - share,
+        high: r.high - share,
       })
-      rows.push({ label: `${s.technique_label || s.label}, the work`, detail: who, low: r.low - f.cost, high: r.high - f.cost })
+      if (w) {
+        rows.push({
+          label: w.label,
+          detail: `${w.days} ${w.days === 1 ? "day" : "days"} of hand work at ${money(w.per_day, r.currency)} a day`,
+          low: w.cost,
+          high: w.cost,
+        })
+      }
     } else {
       rows.push({ label: s.label, detail: who, low: r.low, high: r.high })
     }
