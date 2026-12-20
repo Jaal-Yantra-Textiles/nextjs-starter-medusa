@@ -148,6 +148,8 @@ export type BriefQuestion = {
   kind: "text" | "long_text" | "number" | "choice" | "multi_choice" | "date" | "boolean" | "link" | "file"
   options: string[] | null
   required: boolean
+  /** Only these styles ask it; null = every style (#2608: a ready style asks only quantity). */
+  option_ids?: string[] | null
   answer: unknown
 }
 

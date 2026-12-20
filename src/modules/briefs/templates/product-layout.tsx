@@ -5,7 +5,7 @@ import { Alert, Button, Heading, IconButton, Input, Label, Text } from "@medusaj
 import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
-import { chargeUnit, isLeftOut, money, onceLine, optionMakers, optionPhotos, range, stepRange } from "./format"
+import { chargeUnit, isLeftOut, money, onceLine, optionMakers, optionPhotos, questionForStyles, range, stepRange } from "./format"
 import { useLightbox } from "./lightbox"
 
 /**
@@ -49,7 +49,7 @@ export default function ProductLayout({
   fxLine: string | null
 }) {
   const isPick = brief.options[0]?.id === selected.id
-  const inline = brief.questions.filter(isInlineQuestion)
+  const inline = brief.questions.filter((q) => isInlineQuestion(q) && questionForStyles(q, [selected.id]))
   const extras = selected.steps.filter((s) => s.optional)
   const disabled = !editable || pending
 

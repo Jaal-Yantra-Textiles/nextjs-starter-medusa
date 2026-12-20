@@ -13,7 +13,7 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
-import { isLeftOut, money, onceLine, range, stepDays, stepMakers, stepRange } from "./format"
+import { isLeftOut, money, onceLine, questionForStyles, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
@@ -171,7 +171,9 @@ function BriefPage({
   }
   const steps = product ? PRODUCT_STEPS : STEPS
   const stepIndex = steps.findIndex((s) => s.key === screen)
-  const detailQuestions = product ? brief.questions.filter((q) => !isInlineQuestion(q)) : brief.questions
+  // A question for another style is hidden: the ready style asks only quantity.
+  const styleQuestions = brief.questions.filter((q) => questionForStyles(q, selected))
+  const detailQuestions = product ? styleQuestions.filter((q) => !isInlineQuestion(q)) : styleQuestions
   const firstStep: Screen = product ? "piece" : "style"
   const shown = chosen[0] ?? brief.options[0]
 
@@ -971,7 +973,7 @@ function Summary({
   link: LinkCtx
   fxLine?: string | null
 }) {
-  const answered = brief.questions.filter((q) => q.answer != null && !(Array.isArray(q.answer) && !q.answer.length))
+  const answered = brief.questions.filter((q) => questionForStyles(q, chosen.map((o) => o.id)) && q.answer != null && !(Array.isArray(q.answer) && !q.answer.length))
   return (
     <div className="flex flex-col gap-6 mt-6" data-testid="brief-summary">
       <OptionTabs
