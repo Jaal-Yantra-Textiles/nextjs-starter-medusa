@@ -170,7 +170,7 @@ export default function ProductLayout({
           <span className="whitespace-pre-line">{brief.intro}</span>
         </Alert>
       )}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
+      <div className="grid gap-8 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
         <Gallery key={selected.id} photos={optionPhotos(selected)} label={selected.title} />
 
         <div className="flex flex-col gap-4">
@@ -232,6 +232,9 @@ export default function ProductLayout({
   )
 }
 
+/** Thumbnails shown under the big photo; the rest open in the lightbox. */
+const THUMBS = 9
+
 function Gallery({ photos, label }: { photos: string[]; label: string }) {
   const [i, setI] = useState(0)
   const open = useLightbox()
@@ -244,7 +247,7 @@ function Gallery({ photos, label }: { photos: string[]; label: string }) {
   }
   const idx = Math.min(i, photos.length - 1)
   return (
-    <div className="flex flex-col gap-3" data-testid="brief-gallery">
+    <div className="flex min-w-0 flex-col gap-3" data-testid="brief-gallery">
       <button
         type="button"
         onClick={() => open(photos, idx, label)}
@@ -258,22 +261,33 @@ function Gallery({ photos, label }: { photos: string[]; label: string }) {
         </span>
       </button>
       {photos.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {photos.map((p, n) => (
+        <div className="grid grid-cols-5 gap-2" data-testid="brief-gallery-thumbs">
+          {photos.slice(0, THUMBS).map((p, n) => (
             <button
               key={p}
               type="button"
               onClick={() => setI(n)}
               aria-label={`Show photo ${n + 1}`}
               aria-pressed={n === idx}
-              className={`no-theme-radius h-20 w-20 shrink-0 overflow-hidden rounded-md border-2 ${
+              className={`no-theme-radius relative aspect-square w-full overflow-hidden rounded-md border-2 ${
                 n === idx ? "border-ui-border-interactive" : "border-transparent"
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p} alt="" className="h-full w-full object-cover" />
+              <img src={p} alt="" className="h-full w-full object-cover" loading="lazy" />
             </button>
           ))}
+          {photos.length > THUMBS && (
+            <button
+              type="button"
+              onClick={() => open(photos, THUMBS, label)}
+              aria-label={`See all ${photos.length} photos`}
+              className="no-theme-radius aspect-square w-full rounded-md bg-ui-bg-subtle text-small-semi text-ui-fg-base"
+              data-testid="brief-gallery-more"
+            >
+              +{photos.length - THUMBS}
+            </button>
+          )}
         </div>
       )}
       <Text className="text-small-regular text-ui-fg-muted">Photos are the workshops' own past work.</Text>
