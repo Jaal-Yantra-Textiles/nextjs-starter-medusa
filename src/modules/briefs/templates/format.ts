@@ -1,6 +1,6 @@
 import { convertToLocale } from "@lib/util/money"
 
-import type { BriefOption, BriefStep } from "@lib/data/briefs"
+import type { BriefOption, BriefQuestion, BriefStep } from "@lib/data/briefs"
 
 export const money = (amount: number, currency: string) => convertToLocale({ amount, currency_code: currency })
 
@@ -60,4 +60,12 @@ export const stepDays = (s: BriefStep): number | null => {
     .map((c) => c.estimate?.lead_days)
     .filter((d): d is number => d != null)
   return days.length ? Math.max(...days) : s.lead_days
+}
+
+/** Does this question belong on the style(s) she picked? No picks = show it. */
+export const questionForStyles = (q: BriefQuestion, styleIds: Iterable<string>): boolean => {
+  const only = q.option_ids ?? []
+  const picked = Array.from(styleIds)
+  if (!only.length || !picked.length) return true
+  return only.some((id) => picked.includes(id))
 }
