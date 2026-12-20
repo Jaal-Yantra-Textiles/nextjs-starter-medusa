@@ -79,6 +79,8 @@ export type BriefStep = {
   per_order?: boolean
   /** The fibre inside this step's price (pashmina yarn): a share of it, never added to it. */
   fibre?: BriefFibre | null
+  /** The hand work inside this step's price (days × day rate, one piece): a share, never added. */
+  work?: { label: string; days: number; per_day: number; cost: number; currency_code: string } | null
   state: "estimated" | "ask" | "exploring"
   choices: BriefChoice[]
 }
