@@ -1,0 +1,77 @@
+name: PR check
+
+# Until this workflow a pull request here ran NOTHING. The only workflows fire
+# on a push to main, and `next.config` sets `typescript.ignoreBuildErrors`, so
+# a change that cannot build was first found out after it merged, by the image
+# build that feeds the live partner stores.
+#
+# Two gates, both green on main when this was added:
+#
+#   router-filter — the bot filter's own tests (6). The filter decides who may
+#                   reach every partner store; a wrong rule is a 403 for
+#                   shoppers.
+#
+#   build         — the same Dockerfile the live image comes from, built and
+#                   NOT pushed. Proves the change installs and `next build`
+#                   completes with the values the real build uses.
+#
+# NOT here, on purpose: `tsc`. The tree has type errors today and the build
+# ignores them; a gate that is red for reasons the author did not cause gets
+# clicked past. Burn them down first.
+#
+# ⚠️ Do not add a step whose command is red on main.
+
+on:
+  pull_request:
+  # No `branches:` filter, deliberately: a PR stacked on another PR's branch
+  # must be checked too, and an empty check list reads as a pass.
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  router-filter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Bot filter tests
+        run: node --test deploy/router/src/filter.test.ts
+
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Same build args as build-origin-arm64.yml. NEXT_PUBLIC_* are public
+      # values inlined into the client bundle, kept as repo variables.
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          build-args: |
+            GIT_SHA=${{ github.event.pull_request.head.sha }}
+            NEXT_PUBLIC_MULTI_TENANT=true
+            NEXT_PUBLIC_MEDUSA_BACKEND_URL=${{ vars.NEXT_PUBLIC_MEDUSA_BACKEND_URL }}
+            NEXT_PUBLIC_DEFAULT_REGION=${{ vars.NEXT_PUBLIC_DEFAULT_REGION }}
+            NEXT_PUBLIC_MARKETPLACE_URL=${{ vars.NEXT_PUBLIC_MARKETPLACE_URL }}
+            NEXT_PUBLIC_STRIPE_KEY=${{ vars.NEXT_PUBLIC_STRIPE_KEY }}
+            NEXT_PUBLIC_ANALYTICS_SCRIPT_URL=${{ vars.NEXT_PUBLIC_ANALYTICS_SCRIPT_URL }}
+            NEXT_PUBLIC_PRODUCT_DELIVERY_CHECK=${{ vars.NEXT_PUBLIC_PRODUCT_DELIVERY_CHECK }}
+            NEXT_PUBLIC_BASE_URL=${{ vars.NEXT_PUBLIC_BASE_URL }}
+            MEDUSA_CLOUD_S3_HOSTNAME=${{ vars.MEDUSA_CLOUD_S3_HOSTNAME }}
+            MEDUSA_CLOUD_S3_PATHNAME=${{ vars.MEDUSA_CLOUD_S3_PATHNAME }}
+          # Reads the main build's cache; writes none, so a PR cannot poison it.
+          cache-from: type=gha,scope=origin-arm64
