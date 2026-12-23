@@ -1,167 +1,276 @@
-import { Container } from "@medusajs/ui"
-
-import ChevronDown from "@modules/common/icons/chevron-down"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
+
+import { convertToLocale } from "@lib/util/money"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import ChevronDown from "@modules/common/icons/chevron-down"
+import Thumbnail from "@modules/products/components/thumbnail"
+
+import {
+  countOf,
+  featuredOrder,
+  joinWords,
+  orderJourney,
+  profileGaps,
+  type OrderJourney,
+} from "./order-journey"
 
 type OverviewProps = {
   customer: HttpTypes.StoreCustomer | null
   orders: HttpTypes.StoreOrder[] | null
 }
 
-const Overview = ({ customer, orders }: OverviewProps) => {
+const orderDate = (order: HttpTypes.StoreOrder) =>
+  new Date(order.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+
+const orderTotal = (order: HttpTypes.StoreOrder) =>
+  convertToLocale({ amount: order.total, currency_code: order.currency_code })
+
+/**
+ * The thread: one knot per stage, filled as far as the order has come. It is
+ * the one drawn thing on the page; everything around it stays plain.
+ */
+const Thread = ({ journey }: { journey: OrderJourney }) => {
+  const reached = journey.steps.filter((s) => s.done).length
   return (
-    <div data-testid="overview-page-wrapper">
-      <div className="hidden small:block">
-        <div className="text-xl-semi flex justify-between items-center mb-4">
-          <span data-testid="welcome-message" data-value={customer?.first_name}>
-            Hello {customer?.first_name}
-          </span>
-          <span className="text-small-regular text-ui-fg-base">
-            Signed in as:{" "}
+    <ol className="flex w-full items-start" aria-label="Where your order is">
+      {journey.steps.map((step, i) => {
+        const current = !journey.finished && i === reached
+        return (
+          <li key={step.label} className="relative flex min-w-0 flex-1 flex-col items-center">
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={`absolute right-1/2 top-[7px] h-px w-full ${step.done ? "bg-[#2B3A67]" : "bg-gray-200"}`}
+              />
+            )}
             <span
-              className="font-semibold"
-              data-testid="customer-email"
-              data-value={customer?.email}
+              aria-hidden
+              className={`relative z-[1] h-[15px] w-[15px] rounded-full border ${
+                step.done
+                  ? "border-[#2B3A67] bg-[#2B3A67]"
+                  : current
+                    ? "border-[#2B3A67] bg-white ring-4 ring-[#2B3A67]/10"
+                    : "border-gray-300 bg-white"
+              }`}
+            />
+            <span
+              className={`mt-2 px-1 text-center text-xs leading-tight ${
+                step.done || current ? "text-ui-fg-base" : "text-ui-fg-muted"
+              } ${current ? "font-semibold" : ""}`}
             >
-              {customer?.email}
+              {step.label}
+              <span className="sr-only">{step.done ? " (done)" : current ? " (now)" : " (to come)"}</span>
             </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+const FeaturedOrder = ({ order }: { order: HttpTypes.StoreOrder }) => {
+  const journey = orderJourney(order)
+  const items = order.items ?? []
+  const shown = items.slice(0, 4)
+  const more = items.length - shown.length
+  return (
+    <section aria-labelledby="featured-order" className="rounded-2xl border border-ui-border-base p-5 small:p-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="featured-order" className="text-xl-semi">
+          {journey.headline}
+        </h2>
+        <p className="text-small-regular text-ui-fg-subtle">
+          Order{" "}
+          <span data-testid="order-id" data-value={order.display_id}>
+            #{order.display_id}
           </span>
-        </div>
-        <div className="flex flex-col py-8 border-t border-gray-200">
-          <div className="flex flex-col gap-y-4 h-full col-span-1 row-span-2 flex-1">
-            <div className="flex items-start gap-x-16 mb-6">
-              <div className="flex flex-col gap-y-4">
-                <h3 className="text-large-semi">Profile</h3>
-                <div className="flex items-end gap-x-2">
-                  <span
-                    className="text-3xl-semi leading-none"
-                    data-testid="customer-profile-completion"
-                    data-value={getProfileCompletion(customer)}
-                  >
-                    {getProfileCompletion(customer)}%
-                  </span>
-                  <span className="uppercase text-base-regular text-ui-fg-subtle">
-                    Completed
-                  </span>
-                </div>
-              </div>
+          , placed <span data-testid="order-created-date">{orderDate(order)}</span>
+        </p>
+      </div>
 
-              <div className="flex flex-col gap-y-4">
-                <h3 className="text-large-semi">Addresses</h3>
-                <div className="flex items-end gap-x-2">
-                  <span
-                    className="text-3xl-semi leading-none"
-                    data-testid="addresses-count"
-                    data-value={customer?.addresses?.length || 0}
-                  >
-                    {customer?.addresses?.length || 0}
-                  </span>
-                  <span className="uppercase text-base-regular text-ui-fg-subtle">
-                    Saved
-                  </span>
-                </div>
-              </div>
-            </div>
+      {shown.length > 0 && (
+        <ul className="mt-5 flex gap-3">
+          {shown.map((item) => (
+            <li key={item.id} className="w-20 small:w-24">
+              <Thumbnail thumbnail={item.thumbnail} images={[]} size="full" />
+              <p className="mt-1.5 truncate text-xs text-ui-fg-subtle" title={item.title ?? undefined}>
+                {item.product_title || item.title}
+              </p>
+            </li>
+          ))}
+          {more > 0 && (
+            <li className="flex w-20 items-center text-small-regular text-ui-fg-subtle small:w-24">and {more} more</li>
+          )}
+        </ul>
+      )}
 
-            <div className="flex flex-col gap-y-4">
-              <div className="flex items-center gap-x-2">
-                <h3 className="text-large-semi">Recent orders</h3>
-              </div>
-              <ul
-                className="flex flex-col gap-y-4"
-                data-testid="orders-wrapper"
-              >
-                {orders && orders.length > 0 ? (
-                  orders.slice(0, 5).map((order) => {
-                    return (
-                      <li
-                        key={order.id}
-                        data-testid="order-wrapper"
-                        data-value={order.id}
-                      >
-                        <LocalizedClientLink
-                          href={`/account/orders/details/${order.id}`}
-                        >
-                          <Container className="bg-gray-50 flex justify-between items-center p-4">
-                            <div className="grid grid-cols-3 grid-rows-2 text-small-regular gap-x-4 flex-1">
-                              <span className="font-semibold">Date placed</span>
-                              <span className="font-semibold">
-                                Order number
-                              </span>
-                              <span className="font-semibold">
-                                Total amount
-                              </span>
-                              <span data-testid="order-created-date">
-                                {new Date(order.created_at).toDateString()}
-                              </span>
-                              <span
-                                data-testid="order-id"
-                                data-value={order.display_id}
-                              >
-                                #{order.display_id}
-                              </span>
-                              <span data-testid="order-amount">
-                                {convertToLocale({
-                                  amount: order.total,
-                                  currency_code: order.currency_code,
-                                })}
-                              </span>
-                            </div>
-                            <button
-                              className="flex items-center justify-between"
-                              data-testid="open-order-button"
-                            >
-                              <span className="sr-only">
-                                Go to order #{order.display_id}
-                              </span>
-                              <ChevronDown className="-rotate-90" />
-                            </button>
-                          </Container>
-                        </LocalizedClientLink>
-                      </li>
-                    )
-                  })
-                ) : (
-                  <span data-testid="no-orders-message">No recent orders</span>
-                )}
-              </ul>
-            </div>
+      <div className="mt-7">
+        <Thread journey={journey} />
+      </div>
+
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-ui-border-base pt-5">
+        <p className="text-base-regular">
+          Total <span className="font-semibold" data-testid="order-amount">{orderTotal(order)}</span>
+        </p>
+        <LocalizedClientLink
+          href={`/account/orders/details/${order.id}`}
+          className="rounded-full bg-ui-fg-base px-5 py-2 text-small-semi text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3A67]"
+          data-testid="open-order-button"
+        >
+          View order #{order.display_id}
+        </LocalizedClientLink>
+      </div>
+    </section>
+  )
+}
+
+/** One plain line that goes somewhere: what it is, and the one fact worth knowing. */
+const AccountRow = ({
+  href,
+  title,
+  fact,
+  nudge,
+  ...rest
+}: {
+  href: string
+  title: string
+  fact: string
+  /** True when the fact is something the buyer still has to do. */
+  nudge?: boolean
+  "data-testid"?: string
+  "data-value"?: string | number
+}) => (
+  <li>
+    <LocalizedClientLink
+      href={href}
+      className="group flex items-center justify-between gap-4 py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2B3A67]"
+    >
+      <span className="flex min-w-0 flex-col small:flex-row small:items-baseline small:gap-4">
+        <span className="text-base-semi small:w-32 small:flex-none">{title}</span>
+        <span className={`text-base-regular ${nudge ? "text-ui-fg-base" : "text-ui-fg-subtle"}`} {...rest}>
+          {fact}
+        </span>
+      </span>
+      <ChevronDown className="-rotate-90 flex-none text-ui-fg-muted group-hover:text-ui-fg-base" />
+    </LocalizedClientLink>
+  </li>
+)
+
+const Overview = ({ customer, orders }: OverviewProps) => {
+  const all = orders ?? []
+  const featured = featuredOrder(all)
+  const others = all.filter((o) => o.id !== featured?.id).slice(0, 4)
+  const gaps = profileGaps(customer)
+  const addressCount = customer?.addresses?.length || 0
+  const completion = getProfileCompletion(customer)
+
+  return (
+    <div data-testid="overview-page-wrapper" className="flex flex-col gap-y-10">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h1 className="text-2xl-semi" data-testid="welcome-message" data-value={customer?.first_name}>
+          {customer?.first_name ? `Hello ${customer.first_name}` : "Hello"}
+        </h1>
+        <p className="text-small-regular text-ui-fg-subtle">
+          Signed in as{" "}
+          <span className="font-semibold text-ui-fg-base" data-testid="customer-email" data-value={customer?.email}>
+            {customer?.email}
+          </span>
+        </p>
+      </header>
+
+      {featured ? (
+        <div data-testid="orders-wrapper">
+          <div data-testid="order-wrapper" data-value={featured.id}>
+            <FeaturedOrder order={featured} />
           </div>
         </div>
-      </div>
+      ) : (
+        <section className="rounded-2xl border border-ui-border-base p-5 small:p-8" data-testid="orders-wrapper">
+          <h2 className="text-xl-semi" data-testid="no-orders-message">
+            You have not ordered anything yet.
+          </h2>
+          <p className="mt-2 max-w-prose text-base-regular text-ui-fg-subtle">
+            When you do, you can follow it here from the day it is placed to the day it reaches you.
+          </p>
+          <LocalizedClientLink
+            href="/store"
+            className="mt-5 inline-block rounded-full bg-ui-fg-base px-5 py-2 text-small-semi text-white hover:opacity-90"
+          >
+            Browse the store
+          </LocalizedClientLink>
+        </section>
+      )}
+
+      <nav aria-label="Your account">
+        <ul className="divide-y divide-ui-border-base border-y border-ui-border-base">
+          <AccountRow
+            href="/account/orders"
+            title="Orders"
+            fact={all.length ? countOf(all.length, "order", "orders") : "None yet"}
+          />
+          <AccountRow
+            href="/account/addresses"
+            title="Addresses"
+            fact={addressCount ? `${countOf(addressCount, "address", "addresses")} saved` : "Add one for a quicker checkout"}
+            nudge={!addressCount}
+            data-testid="addresses-count"
+            data-value={addressCount}
+          />
+          <AccountRow
+            href="/account/profile"
+            title="Profile"
+            fact={gaps.length ? `Add ${joinWords(gaps)}` : "Complete"}
+            nudge={gaps.length > 0}
+            data-testid="customer-profile-completion"
+            data-value={completion}
+          />
+        </ul>
+      </nav>
+
+      {others.length > 0 && (
+        <section aria-labelledby="other-orders">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 id="other-orders" className="text-large-semi">
+              Other orders
+            </h2>
+            <LocalizedClientLink href="/account/orders" className="text-small-regular underline text-ui-fg-subtle hover:text-ui-fg-base">
+              See all orders
+            </LocalizedClientLink>
+          </div>
+          <ul className="divide-y divide-ui-border-base">
+            {others.map((order) => (
+              <li key={order.id}>
+                <LocalizedClientLink
+                  href={`/account/orders/details/${order.id}`}
+                  className="group flex items-center justify-between gap-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2B3A67]"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-base-semi">
+                      #{order.display_id}, {orderDate(order)}
+                    </span>
+                    <span className="block truncate text-small-regular text-ui-fg-subtle">{orderJourney(order).headline}</span>
+                  </span>
+                  <span className="flex flex-none items-center gap-3">
+                    <span className="text-base-regular">{orderTotal(order)}</span>
+                    <ChevronDown className="-rotate-90 text-ui-fg-muted group-hover:text-ui-fg-base" />
+                  </span>
+                </LocalizedClientLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
 
 const getProfileCompletion = (customer: HttpTypes.StoreCustomer | null) => {
+  if (!customer) return 0
   let count = 0
-
-  if (!customer) {
-    return 0
-  }
-
-  if (customer.email) {
-    count++
-  }
-
-  if (customer.first_name && customer.last_name) {
-    count++
-  }
-
-  if (customer.phone) {
-    count++
-  }
-
-  const billingAddress = customer.addresses?.find(
-    (addr) => addr.is_default_billing
-  )
-
-  if (billingAddress) {
-    count++
-  }
-
+  if (customer.email) count++
+  if (customer.first_name && customer.last_name) count++
+  if (customer.phone) count++
+  if (customer.addresses?.find((addr) => addr.is_default_billing)) count++
   return (count / 4) * 100
 }
 
