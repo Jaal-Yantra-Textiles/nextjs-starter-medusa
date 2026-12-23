@@ -45,6 +45,19 @@ jobs:
       - name: Bot filter tests
         run: node --test deploy/router/src/filter.test.ts
 
+  # Pure helpers behind the forgot-password pages (no framework: Node's own
+  # runner, as above).
+  password-reset-helpers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Password reset helper tests
+        run: node --test src/lib/util/password-reset.test.ts
+
   build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
