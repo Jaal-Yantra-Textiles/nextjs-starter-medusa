@@ -13,12 +13,18 @@ import { useCheckoutGate } from "../../single-page/checkout-gate"
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
   selectedPaymentMethod?: string
+  /**
+   * Store credit covers the whole order. Place Order then needs no payment
+   * method: it completes the cart directly.
+   */
+  nothingToPay?: boolean
   "data-testid": string
 }
 
 const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   selectedPaymentMethod,
+  nothingToPay = false,
   "data-testid": dataTestId,
 }) => {
   // Single-page checkout: the button stays clickable and the gate says what
@@ -41,6 +47,12 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     selectedPaymentMethod ?? paymentSession?.provider_id ?? ""
 
   const stripeReady = useContext(StripeContext)
+
+  // Checked first: a method picked before the credit went on must not send a
+  // buyer with nothing to pay to a card form or to PayU.
+  if (nothingToPay) {
+    return <ManualTestPaymentButton notReady={notReady} data-testid={dataTestId} />
+  }
 
   switch (true) {
     case isStripeLike(activePaymentMethod):
@@ -267,7 +279,12 @@ const StripePaymentButton = ({
   )
 }
 
-const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
+const ManualTestPaymentButton = ({
+  notReady,
+}: {
+  notReady: boolean
+  "data-testid"?: string
+}) => {
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 

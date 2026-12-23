@@ -2,6 +2,7 @@ import { retrieveCustomerAddresses } from "@lib/data/customer"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import { listRegions } from "@lib/data/regions"
+import { retrieveCartStoreCredit } from "@lib/data/store-credit"
 import { isPickupShippingOption } from "@lib/util/fulfillment"
 import type { HttpTypes } from "@medusajs/types"
 import QuoteCartNotice from "@modules/cart/components/quote-cart-notice"
@@ -12,6 +13,7 @@ import CheckoutTotals from "@modules/checkout/components/checkout-totals"
 import { DeliveryCheckProvider } from "@modules/checkout/components/delivery-check"
 import DiscountCode from "@modules/checkout/components/discount-code"
 import SignInPrompt from "@modules/checkout/components/sign-in-prompt"
+import StoreCredit from "@modules/checkout/components/store-credit"
 import type { QuoteCartTerms } from "types/quote-terms"
 
 import { CheckoutGateProvider } from "./checkout-gate"
@@ -41,11 +43,14 @@ export default async function SinglePageCheckout({
   countryCode: string
   quoteTerms?: QuoteCartTerms | null
 }) {
-  const [shippingOptions, regions, paymentMethods] = await Promise.all([
+  const [shippingOptions, regions, paymentMethods, , storeCredit] = await Promise.all([
     listCartShippingMethods(cart.id),
     listRegions(),
     listCartPaymentMethods(cart.region?.id ?? ""),
     retrieveCustomerAddresses(),
+    // Null for a guest, and on any failure (the block then shows the sign-in
+    // line or nothing).
+    customer ? retrieveCartStoreCredit(cart.id) : null,
   ])
 
   const countries: CountryChoice[] = (regions ?? [])
@@ -108,6 +113,7 @@ export default async function SinglePageCheckout({
             <h2 className="sr-only">Order summary</h2>
             <CheckoutItemList cart={cart} />
             <DiscountCode cart={cart as any} alwaysOpen />
+            <StoreCredit view={storeCredit} signedIn={!!customer} />
             <CheckoutTotals cart={cart} />
             <QuoteCartNotice terms={quoteTerms ?? null} />
           </aside>

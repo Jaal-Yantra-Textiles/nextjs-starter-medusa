@@ -1,9 +1,11 @@
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
+import { retrieveCartStoreCredit } from "@lib/data/store-credit"
 import { isPickupShippingOption } from "@lib/util/fulfillment"
 import type { HttpTypes } from "@medusajs/types"
 import CheckoutItemList from "@modules/checkout/components/checkout-item-list"
 import DiscountCode from "@modules/checkout/components/discount-code"
+import StoreCredit from "@modules/checkout/components/store-credit"
 import CheckoutPaymentSection from "@modules/checkout/components/checkout-payment-section"
 import CheckoutTotals from "@modules/checkout/components/checkout-totals"
 import QuoteCartNotice from "@modules/cart/components/quote-cart-notice"
@@ -12,14 +14,20 @@ import type { QuoteCartTerms } from "types/quote-terms"
 const CheckoutSummary = async ({
   cart,
   quoteTerms,
+  signedIn = false,
 }: {
+  /** A customer is signed in: their store credit is looked up for this cart. */
+  signedIn?: boolean
   cart: HttpTypes.StoreCart
   /** #1787 — null for an ordinary cart. */
   quoteTerms?: QuoteCartTerms | null
 }) => {
-  const [paymentMethods, shippingOptions] = await Promise.all([
+  const [paymentMethods, shippingOptions, storeCredit] = await Promise.all([
     listCartPaymentMethods(cart.region?.id ?? ""),
     listCartShippingMethods(cart.id),
+    // Null for a guest, and on any failure: the block then shows the sign-in
+    // line or nothing, and the checkout carries on.
+    signedIn ? retrieveCartStoreCredit(cart.id) : null,
   ])
 
   /**
@@ -51,6 +59,9 @@ const CheckoutSummary = async ({
       <QuoteCartNotice terms={quoteTerms ?? null} />
 
       <DiscountCode cart={cart} />
+
+      {/* With the promo code, before payment: it changes what is left to pay. */}
+      <StoreCredit view={storeCredit} signedIn={signedIn} />
 
       <CheckoutPaymentSection
         cart={cart}
