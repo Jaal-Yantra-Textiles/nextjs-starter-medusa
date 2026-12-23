@@ -20,9 +20,12 @@ import { requestHost } from "@lib/util/request-host"
  *   1. `POST /auth/customer/emailpass/reset-password { identifier, metadata }`
  *      emails a link. It answers 201 for known and unknown emails alike.
  *      `metadata.store_host` is the address the buyer is on: the backend looks
- *      up the store that owns it and builds the link on that store's saved
- *      address (never on the host we send), so the link comes back here and
- *      not to the main store.
+ *      up the store that owns it and builds the link on that store's
+ *      `<handle>.<our domain>` address: never on the host we send, and never
+ *      on a partner's own custom domain (whoever holds that domain's DNS
+ *      could read the token). So a buyer on a custom domain sets the new
+ *      password on the store's address under our domain: same store, same
+ *      account.
  *   2. `POST /auth/customer/emailpass/update { email, password }` with the
  *      link's token as the bearer sets the new password. The token works once
  *      and for 15 minutes; a dead one answers 401.
