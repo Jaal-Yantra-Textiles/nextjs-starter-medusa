@@ -61,7 +61,7 @@ export default async function Checkout(props: {
               customer={customer}
               countryCode={countryCode}
             />
-            <CheckoutSummary cart={cart} quoteTerms={quoteTerms} />
+            <CheckoutSummary cart={cart} quoteTerms={quoteTerms} signedIn={!!customer} customerEmail={customer?.email} />
           </div>
         </div>
         </DeliveryCheckProvider>

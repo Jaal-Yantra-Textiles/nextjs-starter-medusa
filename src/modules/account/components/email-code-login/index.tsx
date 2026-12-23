@@ -1,8 +1,10 @@
 "use client"
 
 import React from "react"
+import { usePathname, useRouter } from "next/navigation"
 
 import { sendSignInCode, verifySignInCode } from "@lib/data/email-signin"
+import { safeReturnPath } from "@lib/util/store-credit"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import Input from "@modules/common/components/input"
 import { Button } from "@medusajs/ui"
@@ -24,11 +26,25 @@ import {
  * account session cookie; the account page then shows the dashboard.
  */
 
+type Props = {
+  /** Where to go once signed in (a path on this site). Default: stay here. */
+  redirectTo?: string | null
+  /**
+   * Start with this address filled in (a customer already signed in by
+   * password, asked to prove the address with a code).
+   */
+  initialEmail?: string | null
+  /** Send the code to `initialEmail` at once and open on the code step. */
+  autoSend?: boolean
+}
+
 type Step = "email" | "code"
 
-const EmailCodeLogin = () => {
+const EmailCodeLogin = ({ redirectTo, initialEmail, autoSend }: Props = {}) => {
+  const router = useRouter()
+  const pathname = usePathname()
   const [step, setStep] = React.useState<Step>("email")
-  const [email, setEmail] = React.useState("")
+  const [email, setEmail] = React.useState(initialEmail ?? "")
   const [code, setCode] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -42,8 +58,8 @@ const EmailCodeLogin = () => {
     return () => clearInterval(t)
   }, [sentAt, left])
 
-  const sendCode = async () => {
-    const normalized = normalizeEmailInput(email)
+  const sendCode = async (raw: string = email) => {
+    const normalized = normalizeEmailInput(raw)
     if (!isValidEmail(normalized)) {
       setError(describeOtpError("invalid_email"))
       return
@@ -81,12 +97,28 @@ const EmailCodeLogin = () => {
         return
       }
       // Signed in: the account page re-renders as the dashboard, so `busy`
-      // stays on until it does.
+      // stays on until it does. Asked to go back somewhere (the checkout):
+      // go there, or re-read this page when that is where we already are.
+      const back = safeReturnPath(redirectTo)
+      if (back) {
+        if (back === pathname) router.refresh()
+        else router.replace(back)
+      }
     } catch {
       setError(describeOtpError("unknown"))
       setBusy(false)
     }
   }
+
+  // Once, and only when asked: the customer pressed "Email me a code" for the
+  // address they are already signed in with, so the code goes out at once.
+  const autoSent = React.useRef(false)
+  React.useEffect(() => {
+    if (!autoSend || autoSent.current || !initialEmail) return
+    autoSent.current = true
+    void sendCode(initialEmail)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (step === "email") {
     return (
@@ -94,7 +126,7 @@ const EmailCodeLogin = () => {
         className="w-full"
         onSubmit={(e) => {
           e.preventDefault()
-          sendCode()
+          void sendCode()
         }}
         data-testid="email-code-login"
       >
@@ -176,7 +208,7 @@ const EmailCodeLogin = () => {
       </Button>
       <button
         type="button"
-        onClick={sendCode}
+        onClick={() => void sendCode()}
         disabled={busy || left > 0}
         className="mt-4 text-small-regular text-ui-fg-subtle underline disabled:no-underline"
         data-testid="email-code-resend"

@@ -58,6 +58,19 @@ jobs:
       - name: Password reset helper tests
         run: node --test src/lib/util/password-reset.test.ts
 
+  # Pure helpers behind store credit at checkout and on the account page
+  # (no framework: Node's own runner, as above).
+  store-credit-helpers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Store credit helper tests
+        run: node --test src/lib/util/store-credit.test.ts
+
   build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45

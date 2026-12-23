@@ -44,6 +44,7 @@ const AccountNav = ({
           <ul className="-mx-2 mb-6 flex gap-2 overflow-x-auto px-2 pb-1 text-small-regular">
             {[
               { href: "/account/orders", label: "Orders", testid: "orders-link" },
+              { href: "/account/store-credit", label: "Store credit", testid: "store-credit-link" },
               { href: "/account/addresses", label: "Addresses", testid: "addresses-link" },
               { href: "/account/profile", label: "Profile", testid: "profile-link" },
             ].map((l) => (
@@ -111,6 +112,15 @@ const AccountNav = ({
                   data-testid="orders-link"
                 >
                   Orders
+                </AccountNavLink>
+              </li>
+              <li>
+                <AccountNavLink
+                  href="/account/store-credit"
+                  route={route!}
+                  data-testid="store-credit-link"
+                >
+                  Store credit
                 </AccountNavLink>
               </li>
               <li className="text-grey-700">

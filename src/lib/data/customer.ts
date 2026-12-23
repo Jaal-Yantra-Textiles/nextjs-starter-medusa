@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { safeReturnPath } from "@lib/util/store-credit"
 import { HttpTypes } from "@medusajs/types"
 import { updateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -155,6 +156,13 @@ export async function login(_currentState: unknown, formData: FormData) {
     await transferCart()
   } catch (error: any) {
     return error.toString()
+  }
+
+  // Back to where the buyer was (the checkout), when the link asked for it.
+  // Only a path on this site.
+  const redirectTo = safeReturnPath(formData.get("redirect_to") as string | null)
+  if (redirectTo) {
+    redirect(redirectTo)
   }
 }
 

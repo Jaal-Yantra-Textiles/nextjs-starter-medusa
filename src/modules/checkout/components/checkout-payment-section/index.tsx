@@ -3,7 +3,7 @@
 import { offeredPaymentMethods } from "@lib/util/delivery-check"
 import { useDeliveryCheckResult } from "@modules/checkout/components/delivery-check"
 import { useState, useEffect, useRef, useContext, useMemo } from "react"
-import { initiatePaymentSession, placeOrder } from "@lib/data/cart"
+import { initiatePaymentSession, placeOrderOrExplain } from "@lib/data/cart"
 import {
   buildPaymentSessionData,
   isManual,
@@ -17,6 +17,7 @@ import {
   hasExpressMethods,
   shouldShowMethodChooser,
 } from "@lib/util/payment-methods"
+import { coveredByCredit } from "@lib/util/store-credit"
 import { CreditCard } from "@medusajs/icons"
 import type { HttpTypes } from "@medusajs/types"
 import {
@@ -111,13 +112,27 @@ export default function CheckoutPaymentSection({
   )
   const showMethodChooser = shouldShowMethodChooser(buyerMethods)
 
-  const paidByGiftcard = !!(
-    (cart as unknown as Record<string, unknown>)?.gift_cards &&
-    (
-      (cart as unknown as Record<string, unknown>)?.gift_cards as unknown[]
-    )?.length > 0 &&
-    cart?.total === 0
-  )
+  /**
+   * Store credit covers the whole order: there is nothing to pay, so there is
+   * no method to choose and no session to open. The backend places such an
+   * order with no payment session at all.
+   *
+   * Every effect below that opens a session is skipped while this is true.
+   * The moment credit is removed (or lowered) the cart total is above zero
+   * again, this turns false, and the "session was cleared" effect opens a
+   * fresh session for the new amount.
+   */
+  const paidByCredit = coveredByCredit(cart)
+
+  const paidByGiftcard =
+    paidByCredit ||
+    !!(
+      (cart as unknown as Record<string, unknown>)?.gift_cards &&
+      (
+        (cart as unknown as Record<string, unknown>)?.gift_cards as unknown[]
+      )?.length > 0 &&
+      cart?.total === 0
+    )
 
   // Re-initiate payment session when it gets cleared (e.g. after promo code change)
   useEffect(() => {
@@ -195,9 +210,12 @@ export default function CheckoutPaymentSection({
     const redirectStatus = searchParams.get("redirect_status")
     if (!redirectStatus) return
     if (redirectStatus === "succeeded") {
-      placeOrder().catch((err: any) =>
-        setError(err?.message ?? "Payment failed")
-      )
+      placeOrderOrExplain()
+        // The backend's own reason on a refusal (see the action).
+        .then((r) => {
+          if (!r.ok) setError(r.error)
+        })
+        .catch((err: any) => setError(err?.message ?? "Payment failed"))
     } else {
       setError("Payment was not completed. Please try again.")
     }
@@ -299,7 +317,14 @@ export default function CheckoutPaymentSection({
       {paidByGiftcard && (
         <div className="flex flex-col gap-y-1">
           <h2 className="h2-docs">Payment</h2>
-          <p className="txt-compact-small text-ui-fg-subtle">Gift card</p>
+          <p
+            className="txt-compact-small text-ui-fg-subtle"
+            data-testid="payment-covered-note"
+          >
+            {paidByCredit
+              ? "Your store credit covers this order. There is nothing to pay."
+              : "Gift card"}
+          </p>
         </div>
       )}
 
@@ -354,6 +379,7 @@ export default function CheckoutPaymentSection({
         <PaymentButton
           cart={cart}
           selectedPaymentMethod={selectedPaymentMethod}
+          nothingToPay={paidByCredit}
           data-testid="submit-order-button"
         />
         <p className="txt-compact-xsmall text-ui-fg-subtle text-center px-2">
@@ -452,9 +478,12 @@ function StripeInlineFields({
         pi &&
         (pi.status === "requires_capture" || pi.status === "succeeded")
       ) {
-        placeOrder().catch((err: any) =>
-          setError(err?.message ?? "Payment failed")
-        )
+        placeOrderOrExplain()
+        // The backend's own reason on a refusal (see the action).
+        .then((r) => {
+          if (!r.ok) setError(r.error)
+        })
+        .catch((err: any) => setError(err?.message ?? "Payment failed"))
         return
       }
       event.paymentFailed({ reason: "fail", message: error.message })
@@ -467,9 +496,12 @@ function StripeInlineFields({
       (paymentIntent.status === "requires_capture" ||
         paymentIntent.status === "succeeded")
     ) {
-      placeOrder().catch((err: any) =>
-        setError(err?.message ?? "Payment failed")
-      )
+      placeOrderOrExplain()
+        // The backend's own reason on a refusal (see the action).
+        .then((r) => {
+          if (!r.ok) setError(r.error)
+        })
+        .catch((err: any) => setError(err?.message ?? "Payment failed"))
     }
   }
 
