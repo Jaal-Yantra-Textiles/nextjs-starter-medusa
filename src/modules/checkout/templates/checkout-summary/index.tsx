@@ -15,7 +15,10 @@ const CheckoutSummary = async ({
   cart,
   quoteTerms,
   signedIn = false,
+  customerEmail = null,
 }: {
+  /** The signed-in customer's address, for the "sign in with a code" step. */
+  customerEmail?: string | null
   /** A customer is signed in: their store credit is looked up for this cart. */
   signedIn?: boolean
   cart: HttpTypes.StoreCart
@@ -61,7 +64,7 @@ const CheckoutSummary = async ({
       <DiscountCode cart={cart} />
 
       {/* With the promo code, before payment: it changes what is left to pay. */}
-      <StoreCredit view={storeCredit} signedIn={signedIn} />
+      <StoreCredit view={storeCredit} signedIn={signedIn} email={customerEmail} />
 
       <CheckoutPaymentSection
         cart={cart}

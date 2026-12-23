@@ -6,12 +6,16 @@ import { describe, it } from "node:test"
 import {
   accountCreditRows,
   accountCreditTotals,
+  accountNeedsCodeSignIn,
   coveredByCredit,
   creditBlockState,
   creditExpiryText,
+  creditMovedNote,
   creditOnTotals,
   creditWhere,
   parseCreditAmount,
+  safeReturnPath,
+  signInHref,
 } from "./store-credit.ts"
 import type { AccountCredit, CartCredit, CartCreditView } from "./store-credit.ts"
 
@@ -76,6 +80,7 @@ describe("store credit at checkout", () => {
       applied: 0,
       left_to_pay: 1200,
       can_apply: true,
+      cap_message: null,
       unusable: [],
     })
     const capped = shown(
@@ -239,5 +244,67 @@ describe("the account page", () => {
     assert.equal(creditExpiryText("2027-03-31T23:59:59.000Z"), "31 Mar 2027")
     assert.equal(creditExpiryText(null), null)
     assert.equal(creditExpiryText("not a date"), null)
+  })
+})
+
+describe("signed in by password, the cap, and a credit moved from another cart", () => {
+  it("asks a password sign-in for a code, whatever else the answer says", () => {
+    const s = creditBlockState(view({ email_verified: false, credits: [], available_total: 0 }), true)
+    assert.deepEqual(s, { kind: "verify_email" })
+    // Never for a guest: they get the plain sign-in line.
+    assert.deepEqual(creditBlockState(view({ email_verified: false }), false), { kind: "sign_in" })
+  })
+
+  it("reads a missing email_verified (older backend) as proved", () => {
+    assert.equal(creditBlockState(view(), true).kind, "credit")
+    assert.equal(creditBlockState(view({ email_verified: true }), true).kind, "credit")
+  })
+
+  it("carries the backend's cap sentence, and nothing when there is none", () => {
+    const capped = creditBlockState(
+      view({
+        available_total: 400,
+        max_applicable: 400,
+        partner_credit_cap: 400,
+        partner_credit_cap_message:
+          "At most 400 of Hill Weaves's own credit can be used on this order.",
+      }),
+      true
+    )
+    assert.equal(capped.kind, "credit")
+    if (capped.kind === "credit") {
+      assert.equal(capped.cap_message, "At most 400 of Hill Weaves's own credit can be used on this order.")
+      assert.equal(capped.max, 400)
+    }
+    // A cap that does not bite has no message: nothing is shown.
+    const free = creditBlockState(view({ partner_credit_cap: 900, partner_credit_cap_message: null }), true)
+    if (free.kind === "credit") assert.equal(free.cap_message, null)
+    const blank = creditBlockState(view({ partner_credit_cap_message: "  " }), true)
+    if (blank.kind === "credit") assert.equal(blank.cap_message, null)
+  })
+
+  it("says so once when applying took the credit off another cart", () => {
+    assert.equal(creditMovedNote(view({ removed_from_other_carts: ["cart_9"] })), "This credit was taken off another cart of yours.")
+    assert.equal(creditMovedNote(view({ removed_from_other_carts: [] })), null)
+    assert.equal(creditMovedNote(view()), null)
+    assert.equal(creditMovedNote(null), null)
+  })
+
+  it("only ever returns to a path on this site", () => {
+    assert.equal(safeReturnPath("/in/checkout?step=payment"), "/in/checkout?step=payment")
+    assert.equal(safeReturnPath("//evil.example/x"), null)
+    assert.equal(safeReturnPath("/\\evil.example"), null)
+    assert.equal(safeReturnPath("https://evil.example"), null)
+    assert.equal(safeReturnPath(""), null)
+    assert.equal(safeReturnPath(null), null)
+    assert.equal(signInHref("/in/checkout"), "/account?redirect_to=%2Fin%2Fcheckout")
+    assert.equal(signInHref("https://evil.example"), "/account")
+  })
+
+  it("asks the account page for a code sign-in only on an explicit false", () => {
+    assert.equal(accountNeedsCodeSignIn({ email_verified: false }), true)
+    assert.equal(accountNeedsCodeSignIn({ email_verified: true }), false)
+    assert.equal(accountNeedsCodeSignIn({}), false)
+    assert.equal(accountNeedsCodeSignIn(null), false)
   })
 })

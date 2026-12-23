@@ -8,9 +8,11 @@ import { useActionState, useState } from "react"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
+  /** A path on this site to go to once signed in. Default: the account page. */
+  redirectTo?: string | null
 }
 
-const Login = ({ setCurrentView }: Props) => {
+const Login = ({ setCurrentView, redirectTo }: Props) => {
   const [message, formAction] = useActionState(login, null)
   // A code by email is the default: nothing to remember, and it works for a
   // first visit too. The password form stays for those who set one.
@@ -27,8 +29,9 @@ const Login = ({ setCurrentView }: Props) => {
           ? "Sign in with your email and password."
           : "Enter your email and we will send you a code to sign in. No password needed. New here? This makes your account too."}
       </p>
-      {!usePassword && <EmailCodeLogin />}
+      {!usePassword && <EmailCodeLogin redirectTo={redirectTo} />}
       <form className={usePassword ? "w-full" : "hidden"} action={formAction}>
+        <input type="hidden" name="redirect_to" value={redirectTo || ""} />
         <div className="flex flex-col w-full gap-y-2">
           <Input
             label="Email"

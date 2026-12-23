@@ -1,16 +1,19 @@
 "use client"
 
 import { Button, Heading, Input, Text } from "@medusajs/ui"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import React from "react"
 
 import { applyStoreCredit, removeStoreCredit } from "@lib/data/store-credit"
 import { convertToLocale } from "@lib/util/money"
 import {
   creditBlockState,
+  creditMovedNote,
   parseCreditAmount,
+  signInHref,
   type CartCreditView,
 } from "@lib/util/store-credit"
+import StoreCreditCodeSignIn from "@modules/account/components/store-credit-code-sign-in"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { useCartUpdate } from "@modules/checkout/context/cart-update-context"
 import ErrorMessage from "../error-message"
@@ -19,6 +22,8 @@ type StoreCreditProps = {
   /** The backend's answer for this cart; null for a guest or a failed lookup. */
   view: CartCreditView | null
   signedIn: boolean
+  /** The signed-in customer's address, for the "sign in with a code" step. */
+  email?: string | null
 }
 
 /**
@@ -33,13 +38,16 @@ type StoreCreditProps = {
  * tag, which re-renders the route; the refresh covers a visitor with no cache
  * id cookie, for whom there is no tag to expire.
  */
-const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
+const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn, email }) => {
   const router = useRouter()
+  const { countryCode } = useParams() as { countryCode?: string }
   const { trackCartUpdate } = useCartUpdate()
   const [isBusy, setIsBusy] = React.useState(false)
   const [error, setError] = React.useState("")
   const [showAmount, setShowAmount] = React.useState(false)
   const [amountText, setAmountText] = React.useState("")
+  // Only known from the answer to an apply, so it lives here, not in `view`.
+  const [movedNote, setMovedNote] = React.useState<string | null>(null)
   const [, startTransition] = React.useTransition()
 
   const state = creditBlockState(view, signedIn)
@@ -51,7 +59,8 @@ const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
       <p className="txt-medium text-ui-fg-subtle" data-testid="store-credit-sign-in">
         Have store credit?{" "}
         <LocalizedClientLink
-          href="/account"
+          // Comes back to the checkout once signed in.
+          href={signInHref(`/${countryCode ?? ""}/checkout`)}
           className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover underline"
           data-testid="store-credit-sign-in-link"
         >
@@ -59,6 +68,10 @@ const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
         </LocalizedClientLink>
       </p>
     )
+  }
+
+  if (state.kind === "verify_email") {
+    return <StoreCreditCodeSignIn email={email} />
   }
 
   const money = (amount: number) =>
@@ -73,9 +86,11 @@ const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
       const result = await trackCartUpdate(action)
       if (!result.ok) {
         setError(result.error)
+        setMovedNote(null)
       } else {
         setShowAmount(false)
         setAmountText("")
+        setMovedNote(creditMovedNote(result.store_credit))
       }
       startTransition(() => router.refresh())
     } catch {
@@ -150,6 +165,14 @@ const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
           </div>
         ) : null}
 
+        {/* The store's own limit, in the backend's words, when it is lower
+            than the credit held. */}
+        {state.cap_message && (
+          <Text className="txt-small text-ui-fg-subtle" data-testid="store-credit-cap">
+            {state.cap_message}
+          </Text>
+        )}
+
         {state.can_apply && (
           <>
             <button
@@ -191,6 +214,12 @@ const StoreCredit: React.FC<StoreCreditProps> = ({ view, signedIn }) => {
               </form>
             )}
           </>
+        )}
+
+        {movedNote && state.applied > 0 && (
+          <Text className="txt-small text-ui-fg-muted" data-testid="store-credit-moved">
+            {movedNote}
+          </Text>
         )}
 
         <ErrorMessage error={error} data-testid="store-credit-error" />
