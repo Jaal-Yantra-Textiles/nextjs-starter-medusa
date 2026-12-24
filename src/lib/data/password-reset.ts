@@ -6,7 +6,7 @@ import { updateTag } from "next/cache"
 import { getAuthHeaders, getCacheTag, getCartId, setAuthToken } from "@lib/data/cookies"
 import { sdk } from "@lib/config"
 import { isValidEmail, normalizeEmailInput } from "@lib/util/email-otp"
-import { getRequestPublishableKey } from "@lib/util/get-request-pubkey"
+import { getRequestBackendUrl, getRequestPublishableKey } from "@lib/util/get-request-pubkey"
 import {
   checkNewPassword,
   storeHostForReset,
@@ -36,7 +36,6 @@ import { requestHost } from "@lib/util/request-host"
  * `/api/*` is outside the middleware that resolves it.
  */
 
-const BACKEND_URL = process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
 
 export type ResetRequestResult = { ok: true } | { ok: false; code: ResetErrorCode }
 
@@ -50,7 +49,9 @@ const backendPost = async (
   headers: Record<string, string> = {}
 ): Promise<{ status: number; data: any }> => {
   const pk = await getRequestPublishableKey().catch(() => undefined)
-  const res = await fetch(`${BACKEND_URL}${path}`, {
+  // #343: the store's own backend when it has one.
+  const backend = await getRequestBackendUrl().catch(() => undefined)
+  const res = await fetch(`${backend ?? process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { sdk } from "@lib/config"
 import { requestOrigin } from "@lib/util/request-host"
-import { publishableKeyForRequest } from "@lib/util/publishable-key-for-request"
+import { tenantForRequest } from "@lib/util/publishable-key-for-request"
+import { TENANT_BACKEND_HEADER } from "@lib/util/store-backend"
 
 import { cookies as nextCookies } from "next/headers"
 
@@ -46,11 +47,17 @@ export async function POST(request: NextRequest) {
     return failedRedirect(countryCode, "Payment was not successful", cartId, origin)
   }
 
-  const pubkey = await publishableKeyForRequest(request)
+  // Key and backend of THIS store: a store on its own backend (#343) must
+  // complete its payment there, not on JYT.
+  const tenant = await tenantForRequest(request)
+  const pubkey = tenant.publishableKey
   if (!pubkey) {
     console.error(`[PayU Success] no publishable key for this host; cart_id=${cartId} txnid=${txnid}`)
   }
-  const pubkeyHeader: Record<string, string> = pubkey ? { "x-publishable-api-key": pubkey } : {}
+  const pubkeyHeader: Record<string, string> = {
+    ...(pubkey ? { "x-publishable-api-key": pubkey } : {}),
+    [TENANT_BACKEND_HEADER]: tenant.backendUrl,
+  }
 
   try {
     const result = await sdk.client.fetch<{

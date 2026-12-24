@@ -26,6 +26,12 @@ import {
   TENANT_PUBKEY_COOKIE,
   TENANT_PUBKEY_HEADER,
 } from "@lib/util/get-request-pubkey"
+import {
+  DEFAULT_BACKEND_URL,
+  TENANT_BACKEND_COOKIE,
+  TENANT_BACKEND_HEADER,
+  safeBackendUrl,
+} from "@lib/util/store-backend"
 
 const BACKEND_URL = process.env.MEDUSA_BACKEND_URL
 const DEFAULT_REGION = process.env.NEXT_PUBLIC_DEFAULT_REGION || "us"
@@ -77,7 +83,9 @@ const regionMapCache = new Map<
   { regionMap: Map<string, HttpTypes.StoreRegion>; updated: number }
 >()
 
-type Tenant = { publishableKey: string }
+// `backendUrl` (#343): the store's own backend when it has a dedicated one,
+// already checked against the allowlist; JYT's otherwise.
+type Tenant = { publishableKey: string; backendUrl: string }
 
 // Host → tenant, keyed by host. A short in-isolate cache sits on top of the
 // edge fetch cache so a warm isolate doesn't re-resolve on every request.
@@ -127,7 +135,10 @@ async function resolveTenant(host: string): Promise<Tenant | null> {
     if (res.ok) {
       const json = await res.json()
       if (json?.publishable_key) {
-        tenant = { publishableKey: json.publishable_key }
+        tenant = {
+          publishableKey: json.publishable_key,
+          backendUrl: safeBackendUrl(json.backend_url),
+        }
       }
     }
   } catch {
@@ -143,14 +154,20 @@ async function resolveTenant(host: string): Promise<Tenant | null> {
  * the Next data-cache tag; in multi-tenant mode we also vary the fetch URL by
  * key so two tenants never share the same `/store/regions` cache entry.
  */
-async function getRegionMap(pubkey: string, cacheScope: string) {
+async function getRegionMap(
+  pubkey: string,
+  cacheScope: string,
+  backendUrl: string = BACKEND_URL || DEFAULT_BACKEND_URL
+) {
   if (!BACKEND_URL) {
     throw new Error(
       "Middleware.ts: Error fetching regions. Did you set up regions in your Medusa Admin and define a MEDUSA_BACKEND_URL environment variable? Note that the variable is no longer named NEXT_PUBLIC_MEDUSA_BACKEND_URL."
     )
   }
 
-  const entry = regionMapCache.get(pubkey) ?? {
+  // Keyed by backend too: a key is only unique within one backend.
+  const cacheKey = `${backendUrl}|${pubkey}`
+  const entry = regionMapCache.get(cacheKey) ?? {
     regionMap: new Map<string, HttpTypes.StoreRegion>(),
     updated: 0,
   }
@@ -173,7 +190,7 @@ async function getRegionMap(pubkey: string, cacheScope: string) {
     // (keyed by pubkey, 1h TTL) for performance — this fetch only runs on a
     // cold/stale key. Single-tenant keeps the shared, tagged fetch cache
     // (one tenant, no cross-tenant leak).
-    const regionsUrl = `${BACKEND_URL}/store/regions`
+    const regionsUrl = `${backendUrl}/store/regions`
     const fetchInit: RequestInit & {
       next?: { revalidate: number; tags: string[] }
     } = IS_MULTI_TENANT
@@ -212,7 +229,7 @@ async function getRegionMap(pubkey: string, cacheScope: string) {
 
     entry.regionMap = regionMap
     entry.updated = Date.now()
-    regionMapCache.set(pubkey, entry)
+    regionMapCache.set(cacheKey, entry)
   }
 
   return entry.regionMap
@@ -314,6 +331,7 @@ export async function proxy(request: NextRequest) {
   // env key. Multi-tenant (shared Worker): resolve the Host → tenant key; an
   // unknown host is not one of our storefronts → 404.
   let pubkey = ENV_PUBLISHABLE_KEY
+  let backendUrl = DEFAULT_BACKEND_URL
   let cacheScope: string | undefined
   const host = getHost(request)
 
@@ -328,6 +346,7 @@ export async function proxy(request: NextRequest) {
       })
     }
     pubkey = tenant.publishableKey
+    backendUrl = tenant.backendUrl
     cacheScope = pubkey
   }
 
@@ -343,7 +362,7 @@ export async function proxy(request: NextRequest) {
   // scopes by tenant key (set above).
   cacheScope ??= cacheId
 
-  const regionMap = await getRegionMap(pubkey!, cacheScope)
+  const regionMap = await getRegionMap(pubkey!, cacheScope, backendUrl)
 
   const countryCode = regionMap && (await getCountryCode(request, regionMap))
 
@@ -363,6 +382,10 @@ export async function proxy(request: NextRequest) {
   const applyTenantCookie = (res: NextResponse) => {
     if (IS_MULTI_TENANT && pubkey) {
       res.cookies.set(TENANT_PUBKEY_COOKIE, pubkey, {
+        maxAge: 60 * 60 * 24,
+        sameSite: "lax",
+      })
+      res.cookies.set(TENANT_BACKEND_COOKIE, backendUrl, {
         maxAge: 60 * 60 * 24,
         sameSite: "lax",
       })
@@ -405,6 +428,10 @@ export async function proxy(request: NextRequest) {
     // request header (read in src/lib/config.ts through next/headers).
     if (IS_MULTI_TENANT && pubkey) {
       requestHeaders.set(TENANT_PUBKEY_HEADER, pubkey)
+    }
+    // Always overwritten from the lookup, never taken from the visitor.
+    if (IS_MULTI_TENANT) {
+      requestHeaders.set(TENANT_BACKEND_HEADER, backendUrl)
     }
     if (geoUnserved && !/(^|;\s*)_medusa_geo_unserved=/.test(requestHeaders.get("cookie") || "")) {
       const existing = requestHeaders.get("cookie")

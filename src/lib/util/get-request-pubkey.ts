@@ -1,5 +1,12 @@
 import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
 
+import {
+  DEFAULT_BACKEND_URL,
+  TENANT_BACKEND_COOKIE,
+  TENANT_BACKEND_HEADER,
+  safeBackendUrl,
+} from "@lib/util/store-backend"
+
 /**
  * Multi-tenant publishable-key resolution (server side).
  *
@@ -62,4 +69,27 @@ export async function getRequestPublishableKey(): Promise<string | undefined> {
   }
 
   return undefined
+}
+
+/**
+ * The backend serving the current server request's store (#343): the
+ * middleware-injected header, else the cookie, else JYT's. Always passed
+ * through the allowlist (see store-backend.ts). Single-tenant: the env URL.
+ */
+export async function getRequestBackendUrl(): Promise<string> {
+  if (!IS_MULTI_TENANT) return DEFAULT_BACKEND_URL
+
+  try {
+    const h = await nextHeaders()
+    const fromHeader = h.get(TENANT_BACKEND_HEADER)
+    if (fromHeader) return safeBackendUrl(fromHeader)
+  } catch {}
+
+  try {
+    const c = await nextCookies()
+    const fromCookie = c.get(TENANT_BACKEND_COOKIE)?.value
+    if (fromCookie) return safeBackendUrl(fromCookie)
+  } catch {}
+
+  return DEFAULT_BACKEND_URL
 }

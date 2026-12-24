@@ -5,7 +5,7 @@ import { updateTag } from "next/cache"
 
 import { getAuthHeaders, getCacheTag, getCartId, setAuthToken } from "@lib/data/cookies"
 import { sdk } from "@lib/config"
-import { getRequestPublishableKey } from "@lib/util/get-request-pubkey"
+import { getRequestBackendUrl, getRequestPublishableKey } from "@lib/util/get-request-pubkey"
 
 /**
  * Sign in with a code sent to the buyer's email (no password).
@@ -28,7 +28,6 @@ import { getRequestPublishableKey } from "@lib/util/get-request-pubkey"
  * middleware that resolves it.
  */
 
-const BACKEND_URL = process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
 
 export type SignInCodeResult =
   | { ok: true }
@@ -50,7 +49,9 @@ const backendJson = async (
   init: { body?: unknown; headers?: Record<string, string> } = {}
 ): Promise<{ status: number; data: any; headers: Headers }> => {
   const pk = await getRequestPublishableKey().catch(() => undefined)
-  const res = await fetch(`${BACKEND_URL}${path}`, {
+  // #343: the store's own backend when it has one.
+  const backend = await getRequestBackendUrl().catch(() => undefined)
+  const res = await fetch(`${backend ?? process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
