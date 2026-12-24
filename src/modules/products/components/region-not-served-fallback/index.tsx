@@ -3,7 +3,7 @@
 import { Button, Input, Label, Text, Textarea, clx } from "@medusajs/ui"
 import { HttpTypes } from "@medusajs/types"
 import { useState } from "react"
-import { getClientPublishableKey } from "@lib/util/get-client-pubkey"
+import { getClientBackendUrl, getClientPublishableKey } from "@lib/util/get-client-pubkey"
 
 type Props = {
   product?: HttpTypes.StoreProduct
@@ -33,8 +33,8 @@ export default function RegionNotServedFallback({
   >("idle")
   const [errorMessage, setErrorMessage] = useState("")
 
-  const backendUrl =
-    process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
+  // The store's own backend when it has one (#343), else the build-time one.
+  const backendUrl = getClientBackendUrl()
   // Env key on single-tenant deploys; the Host-resolved `_medusa_pk` cookie on
   // the shared multi-tenant Worker.
   const publishableKey = getClientPublishableKey()

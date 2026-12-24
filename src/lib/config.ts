@@ -2,8 +2,14 @@ import { getLocaleHeader } from "@lib/util/get-locale-header"
 import {
   ENV_PUBLISHABLE_KEY,
   IS_MULTI_TENANT,
+  getRequestBackendUrl,
   getRequestPublishableKey,
 } from "@lib/util/get-request-pubkey"
+import {
+  DEFAULT_BACKEND_URL,
+  TENANT_BACKEND_HEADER,
+  safeBackendUrl,
+} from "@lib/util/store-backend"
 import Medusa, { FetchArgs, FetchInput } from "@medusajs/js-sdk"
 
 // Defaults to standard port for Medusa server
@@ -25,6 +31,27 @@ export const sdk = new Medusa({
 })
 
 const originalFetch = sdk.client.fetch.bind(sdk.client)
+
+/**
+ * #343: a store on a dedicated backend. The SDK joins every path to its ONE
+ * baseUrl (an absolute URL is not honoured), so a store whose backend is not
+ * JYT's gets its own client, one per allowed backend, kept for the process.
+ * Those clients never carry a baked-in key: the wrapper below attaches it.
+ */
+const otherBackends = new Map<string, Medusa>()
+const fetchOn = (backend: string) => {
+  if (backend === DEFAULT_BACKEND_URL) return originalFetch
+  let client = otherBackends.get(backend)
+  if (!client) {
+    client = new Medusa({
+      baseUrl: backend,
+      debug: process.env.NODE_ENV === "development",
+      publishableKey: undefined,
+    })
+    otherBackends.set(backend, client)
+  }
+  return client.client.fetch.bind(client.client)
+}
 
 sdk.client.fetch = async <T>(
   input: FetchInput,
@@ -48,6 +75,21 @@ sdk.client.fetch = async <T>(
     } catch {}
   }
 
+  // Which backend serves this store. A caller outside the middleware (the
+  // PayU return routes under /api) names it explicitly with the header; the
+  // header is ours, never sent on. Everything else: the request's store.
+  let backend = DEFAULT_BACKEND_URL
+  const explicit = headers[TENANT_BACKEND_HEADER]
+  delete headers[TENANT_BACKEND_HEADER]
+  if (IS_MULTI_TENANT) {
+    try {
+      backend =
+        typeof explicit === "string" && explicit
+          ? safeBackendUrl(explicit)
+          : await getRequestBackendUrl()
+    } catch {}
+  }
+
   const newHeaders = {
     ...localeHeader,
     ...headers,
@@ -56,5 +98,5 @@ sdk.client.fetch = async <T>(
     ...init,
     headers: newHeaders,
   }
-  return originalFetch(input, init)
+  return fetchOn(backend)(input, init)
 }
