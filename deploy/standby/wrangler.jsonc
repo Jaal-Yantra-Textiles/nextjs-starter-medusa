@@ -18,6 +18,7 @@
         "NEXT_PUBLIC_MEDUSA_BACKEND_URL": "https://v3.jaalyantra.com",
         "NEXT_PUBLIC_BASE_URL": "https://stores.cicilabel.com",
         "NEXT_PUBLIC_STRIPE_KEY": "pk_live_51NOlHsHSJb39Hclxb6Fu4FvWOyp2ftYJV4Hr4qtJo6KfPJnyb6due6sFJ4woOEDdjcn9vjl9jbZfTPIcVuu7CzW700KvUn0z4S",
+        "NEXT_PUBLIC_STRIPE_AU_KEY": "pk_live_51UekJeHFD3fTimPO1cV4Cpw6iEBg9HwfpevOrNcorg8fL0Cc1t3LXodpX7Z2dQGdlFUJ6uke0QddrI3dMNFEb0qi00lQe3UQES",
         "MEDUSA_CLOUD_S3_HOSTNAME": "automatic.jaalyantra.com",
         "MEDUSA_CLOUD_S3_PATHNAME": "/automatica/**"
       },
