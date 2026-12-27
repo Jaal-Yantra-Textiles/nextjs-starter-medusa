@@ -22,6 +22,11 @@ export const paymentInfoMap: Record<
   },
   // Single buyer-facing "Stripe" — Connect (merchant-direct) + platform
   // fallback resolve at runtime; the buyer never sees the split (#985).
+  // JYT's Australian Stripe account (pp_stripe_stripe-au).
+  "pp_stripe_stripe-au": {
+    title: "Card & more",
+    icon: <CreditCard />,
+  },
   "pp_stripe-connect_stripe-connect": {
     title: "Card & more",
     icon: <CreditCard />,
