@@ -52,6 +52,10 @@ export const paymentInfoMap: Record<
     title: "Cash on delivery",
     icon: <CreditCard />,
   },
+  "pp_jyt-link-payu_jyt-link-payu": {
+    title: "PayU",
+    icon: <CreditCard />,
+  },
   pp_payu_payu: {
     title: "PayU",
     icon: <CreditCard />,
@@ -76,8 +80,14 @@ export const isPaypal = (providerId?: string) => {
 export const isManual = (providerId?: string) => {
   return providerId?.startsWith("pp_system_default")
 }
+// PayU in both forms: own/JYT keys (`pp_payu_payu`) and, on a dedicated
+// instance, PayU done by JYT over the JYT link (`pp_jyt-link-payu_jyt-link-payu`,
+// JYT #343). Matching only `pp_payu` left the link form with no PayU button.
 export const isPayU = (providerId?: string) => {
-  return providerId?.startsWith("pp_payu")
+  return !!(
+    providerId?.startsWith("pp_payu") ||
+    providerId?.startsWith("pp_jyt-link-payu")
+  )
 }
 
 const paymentSessionDataBuilders: Array<{
