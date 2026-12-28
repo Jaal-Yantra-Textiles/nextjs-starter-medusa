@@ -150,6 +150,7 @@ const ProductTemplate = async ({
             galleryPosition === "left" && "order-first",
             galleryPosition === "right" && "order-last"
           )}
+          data-sh-part="product_gallery"
         >
           <ImageGallery images={images} layout={imageLayout} />
         </div>

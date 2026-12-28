@@ -8,6 +8,7 @@ import { HttpTypes } from "@medusajs/types"
 import { WebsiteTheme } from "@lib/data/website"
 import QuoteCartNotice from "../components/quote-cart-notice"
 import type { QuoteCartTerms } from "types/quote-terms"
+import { readShellStyles, styleText } from "@modules/shell/styles/read"
 
 const CartTemplate = ({
   cart,
@@ -26,6 +27,9 @@ const CartTemplate = ({
   const showOrderSummary = cartTheme?.show_order_summary !== false
   const showFreeShippingBar = cartTheme?.show_free_shipping_bar ?? false
   const freeShippingThreshold = cartTheme?.free_shipping_threshold
+  // The shell drawing (jyt#3033) lets a store name its cart; classic keeps "Cart".
+  const shell = readShellStyles(theme)
+  const heading = shell ? styleText(shell, "cart", "heading", 80) || cartTheme?.heading || null : null
 
   return (
     <div className="py-12" data-theme-section="cart">
@@ -51,12 +55,12 @@ const CartTemplate = ({
                   <Divider />
                 </>
               )}
-              <ItemsTemplate cart={cart} />
+              <ItemsTemplate cart={cart} heading={heading} />
             </div>
             <div className="relative">
               <div className="flex flex-col gap-y-8 sticky top-12">
                 {showOrderSummary && cart && cart.region && (
-                  <div className="bg-white py-6">
+                  <div className="bg-white py-6" data-sh-part="cart_summary">
                     <Summary cart={cart as any} checkoutButtonText={cartTheme?.checkout_button_text} />
                   </div>
                 )}

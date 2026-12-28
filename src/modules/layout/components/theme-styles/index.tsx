@@ -1,4 +1,8 @@
 import { WebsiteTheme } from "@lib/data/website"
+import { isSelfHosted, shellFont, shellFontHref } from "@modules/shell/fonts"
+import { SHELL_BASE_CSS } from "@modules/shell/base-css"
+import { buildShellCss } from "@modules/shell/styles/css"
+import { readShellStyles } from "@modules/shell/styles/read"
 
 const DURATION_MAP: Record<string, string> = {
   fast: "0.3s",
@@ -58,13 +62,30 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
     )
   }
 
+  // The shell drawing (jyt#3033): ONLY for a store whose drawing is "shell".
+  // Every other store skips this block, so its sheet is exactly what it was.
+  const shell = readShellStyles(theme)
+  if (shell) {
+    rules.push(SHELL_BASE_CSS)
+    rules.push(
+      buildShellCss(shell, {
+        fonts: {
+          body: shellFont(typography?.font_family),
+          heading: shellFont(typography?.heading_font_family) ?? shellFont(typography?.font_family),
+        },
+      })
+    )
+  }
+
   // Load Google Fonts for non-system fonts
   const SYSTEM_FONTS = new Set(["Inter", "System UI"])
   const fontsToLoad = new Set<string>()
-  if (typography?.font_family && !SYSTEM_FONTS.has(typography.font_family)) {
+  // A shell store serves its fonts itself when they are in the self-hosted set.
+  const selfHosted = (name: string) => !!shell && isSelfHosted(name)
+  if (typography?.font_family && !SYSTEM_FONTS.has(typography.font_family) && !selfHosted(typography.font_family)) {
     fontsToLoad.add(typography.font_family)
   }
-  if (typography?.heading_font_family && !SYSTEM_FONTS.has(typography.heading_font_family)) {
+  if (typography?.heading_font_family && !SYSTEM_FONTS.has(typography.heading_font_family) && !selfHosted(typography.heading_font_family)) {
     fontsToLoad.add(typography.heading_font_family)
   }
 
@@ -74,8 +95,12 @@ export default function ThemeStyles({ theme }: { theme?: WebsiteTheme | null }) 
         .join("&")}&display=swap`
     : null
 
+  // A shell store's own font faces, served from this site (never on classic stores).
+  const shellFontLink = shell ? shellFontHref([typography?.font_family, typography?.heading_font_family]) : null
+
   return (
     <>
+      {shellFontLink && <link rel="stylesheet" href={shellFontLink} />}
       {fontLink && (
         <link rel="stylesheet" href={fontLink} />
       )}

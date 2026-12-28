@@ -13,6 +13,10 @@ import CartButton from "@modules/layout/components/cart-button"
 import DesktopMenu from "@modules/layout/components/desktop-menu"
 import SideMenu from "@modules/layout/components/side-menu"
 import { buildMenu } from "@modules/layout/lib/build-menu"
+import EditorialHeader from "@modules/shell/editorial-header"
+import ShellHeader from "@modules/shell/headers/shell-header"
+import ScrollFlag from "@modules/shell/headers/scroll-flag"
+import { readShellStyles, styleFlag, styleWord } from "@modules/shell/styles/read"
 
 const HEADER_LAYOUTS: HeaderLayout[] = ["classic", "inline", "stacked", "minimal"]
 
@@ -28,6 +32,45 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
   const logoUrl = theme?.branding?.logo_url
   const nav = theme?.navigation
   const sticky = nav?.sticky ?? true
+
+  // The shell drawing (jyt#3033): its own header variants, and a header that
+  // can shrink while scrolling. Every other store skips this.
+  const shell = readShellStyles(theme)
+  const shellVariant = shell ? (theme?.layout?.header as string | undefined) : undefined
+  const shrink = !!shell && styleFlag(shell, "header", "shrink_on_scroll") === true
+  if (shell && shellVariant === "editorial") {
+    return <EditorialHeader theme={theme} links={menu.map((item) => ({ label: String(item.label || ""), href: String(item.href || "/") }))} />
+  }
+  if (shell && (shellVariant === "mega" || shellVariant === "drawer")) {
+    return (
+      <ShellHeader
+        variant={shellVariant}
+        menu={menu}
+        storeName={storeName}
+        logoUrl={logoUrl}
+        showAccount={nav?.show_account_link ?? true}
+        showSearch={nav?.show_search ?? false}
+        sticky={styleFlag(shell, "header", "sticky") ?? sticky}
+        shrink={shrink}
+        transparentOnHero={styleFlag(shell, "header", "transparent_on_hero") === true}
+        drawerSide={styleWord(shell, "mobile_menu", "side", ["left", "right"] as const) ?? "left"}
+        cart={
+          nav?.show_cart_icon === false ? null : (
+            <Suspense
+              fallback={
+                <LocalizedClientLink href="/cart" data-testid="nav-cart-link">
+                  Cart (0)
+                </LocalizedClientLink>
+              }
+            >
+              <CartButton />
+            </Suspense>
+          )
+        }
+      />
+    )
+  }
+  const shellAttrs = shell ? { "data-sh-shrink": shrink ? "true" : "false", "data-sh-scrolled": "false" } : {}
   const navStyle = nav?.style ?? "bordered"
   const showAccountLink = nav?.show_account_link ?? true
   const showCartIcon = nav?.show_cart_icon ?? true
@@ -172,7 +215,9 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
       data-nav-sticky={sticky ? "true" : "false"}
       data-nav-style={navStyle}
       data-nav-layout={layout}
+      {...shellAttrs}
     >
+      {shrink && <ScrollFlag />}
       <header
         className={clx(
           "relative mx-auto duration-200",

@@ -49,7 +49,7 @@ const CheckoutSummary = async ({
   const offeredPaymentMethods = paymentMethods ?? []
 
   return (
-    <div className="flex flex-col gap-y-8 px-4 py-4 lg:py-10 lg:ps-10 bg-neutral-100 lg:-me-[9999px] lg:pe-[9999px]">
+    <div className="flex flex-col gap-y-8 px-4 py-4 lg:py-10 lg:ps-10 bg-neutral-100 lg:-me-[9999px] lg:pe-[9999px]" data-sh-part="checkout_summary">
       {/* What is being bought sits on the summary side, above the money —
           the same place the single-page checkout puts it. */}
       <h2 className="sr-only">Order summary</h2>

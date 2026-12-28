@@ -33,7 +33,7 @@ const ProductInfo = ({ product, showSku, showStockStatus }: ProductInfoProps) =>
   const stock = showStockStatus ? deriveStockStatus(product) : null
 
   return (
-    <div id="product-info">
+    <div id="product-info" data-sh-part="product_info">
       <div className="flex flex-col gap-y-4 lg:max-w-[500px] mx-auto">
         {product.collection && (
           <LocalizedClientLink

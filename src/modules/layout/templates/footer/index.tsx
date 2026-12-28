@@ -5,6 +5,7 @@ import { WebsiteTheme } from "@lib/data/website"
 import { Button, Heading, Input, Text, clx } from "@medusajs/ui"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { readShellStyles } from "@modules/shell/styles/read"
 
 // Pages seeded by seedDefaultPagesWorkflow on the backend. Rendering them
 // here keeps a working "Legal" column out of the box even if the partner
@@ -34,6 +35,42 @@ export default async function Footer({ theme }: { theme?: WebsiteTheme | null })
   const defaultCopyright = `© ${new Date().getFullYear()} ${storeName}. ${
     footerText || "All rights reserved."
   }`
+
+  // The shell drawing (jyt#3033): the `editorial` footer, one quiet block of
+  // small text. Drawn only for a store whose drawing is "shell".
+  const footerAny: any = theme?.footer || {}
+  if (readShellStyles(theme) && footerAny.style === "editorial") {
+    const links: Array<{ label: string; href: string }> = Array.isArray(footerAny.links) ? footerAny.links.slice(0, 12) : []
+    const external = (href: string) => /^(https?:|mailto:|tel:)/i.test(href)
+    return (
+      <footer className="w-full px-5 pt-32 pb-10" data-theme-section="footer" data-footer-style="editorial">
+        <div className="grid grid-cols-1 small:grid-cols-12 gap-x-1 gap-y-8 text-[12px]">
+          <div className="small:col-span-4 shell-label">
+            {copyrightText || `© ${new Date().getFullYear()} ${storeName}`}
+          </div>
+          <div className="small:col-span-4 leading-snug">{footerText}</div>
+          <ul className="small:col-span-2 flex flex-col gap-y-1 shell-label">
+            {links.map((l, i) => (
+              <li key={i}>
+                {external(l.href) ? (
+                  <a href={l.href} className="underline underline-offset-4">{l.label}</a>
+                ) : (
+                  <LocalizedClientLink href={l.href} className="underline underline-offset-4">{l.label}</LocalizedClientLink>
+                )}
+              </li>
+            ))}
+          </ul>
+          <ul className="small:col-span-2 flex flex-col gap-y-1 shell-label">
+            {(socialLinks || []).map((sl: any, i: number) => (
+              <li key={i}>
+                <a href={sl.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">{sl.platform}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </footer>
+    )
+  }
 
   return (
     <footer className="border-t border-ui-border-base w-full" data-theme-section="footer">
