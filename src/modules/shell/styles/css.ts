@@ -76,6 +76,26 @@ const FILTER: Record<string, string> = {
 const HEADER_HEIGHT: Record<string, string> = { compact: "52px", normal: "64px", tall: "84px" }
 const DRAWER_WIDTH: Record<string, string> = { narrow: "320px", normal: "420px", wide: "560px" }
 const PAGE_WIDTH: Record<string, string> = { narrow: "680px", normal: "860px", wide: "1120px" }
+const GRADIENT_DIRECTION: Record<string, string> = { to_bottom: "to bottom", to_right: "to right", diagonal: "135deg" }
+
+/**
+ * A scope's gradient settings -> one `linear-gradient(...)`, or null when the
+ * store set none. Built only from checked colours, a direction from the table
+ * above and a whole-number midpoint: no text from the store reaches the sheet.
+ */
+export function gradient(own: Record<string, unknown> | undefined): string | null {
+  if (!own) return null
+  const from = color(own.gradient_from)
+  const to = color(own.gradient_to)
+  if (!from || !to) return null
+  const via = color(own.gradient_via)
+  const via2 = via ? color(own.gradient_via_2) : null
+  const direction = word(GRADIENT_DIRECTION, own.gradient_direction) ?? "to bottom"
+  const m = own.gradient_midpoint
+  const hint = !via && typeof m === "number" && Number.isInteger(m) && m >= 20 && m <= 80 ? `${m}%, ` : ""
+  return `linear-gradient(${direction}, ${[from, via, via2].filter(Boolean).join(", ")}, ${hint}${to})`
+}
+
 const HERO_HEIGHT: Record<string, string> = { short: "48vh", medium: "68vh", tall: "86vh", screen: "100svh" }
 
 /* ── hooks ───────────────────────────────────────────────────────────────── */
@@ -197,6 +217,7 @@ export function buildShellCss(styles: ShellStyles, options: BuildOptions = {}): 
   add("--sh-heading-leading", word(LEADING_HEAD, get("type", "heading_line_height")))
   add("--sh-heading-tracking", word(TRACKING, get("type", "heading_letter_spacing")))
   add("--sh-heading-case", word(CASE, get("type", "heading_case")))
+  add("--sh-heading-color", color(get("type", "heading_color")))
   add("--sh-label-case", word(CASE, get("type", "label_case")))
 
   /* space */
@@ -252,6 +273,12 @@ export function buildShellCss(styles: ShellStyles, options: BuildOptions = {}): 
         `${S(`h${level}:not(.sh-display), h${level}[class]:not(.sh-display)`)} { font-size: min(var(--sh-h${level}), max(${PHONE_CAP[level]}vw, ${H_RANGE[level][0]}px)); overflow-wrap: break-word; }`
       )
     }
+  }
+  // One colour for every heading, except a heading that sits on a picture or a
+  // coloured band (white by its own class, the footer, the banner, the header).
+  if (color(get("type", "heading_color"))) {
+    const plain = `:not(.text-white):not(.sh-on-image *):not([data-theme-section="footer"] *):not([data-theme-section="nav"] *):not([data-shell-type="banner"] *):not([data-sh-el="hero-subtitle"])`
+    rules.push(`${S(["1", "2", "3", "4", "5", "6"].map((n) => `h${n}${plain}`).join(", "))} { color: var(--sh-heading-color); }`)
   }
   // The classic hero's second line is an <h2>, but it reads as a sentence: it
   // takes the body font and its own size, not the heading font and h2 size.
@@ -385,9 +412,12 @@ function buttonRules(scope: string, which: "primary" | "secondary", b: Record<st
   const medusa = which === "primary" ? "button.bg-ui-button-inverted, a.bg-ui-button-inverted" : "button.bg-ui-button-neutral, a.bg-ui-button-neutral"
   const ours = `.sh-btn-${which}`
   const all = scoped(scope, `${medusa}, ${ours}`)
-  const defFill = which === "primary" ? "var(--sh-primary)" : "transparent"
-  const defText = which === "primary" ? "var(--sh-on-primary)" : "var(--sh-text)"
-  const style = b.style === "outline" || b.style === "underline" ? b.style : which === "primary" ? "filled" : "outline"
+  // (a second button the store set to "filled" was drawn as an outline: "filled"
+  // is now honoured, in the second brand colour, as the backend describes it)
+  const style = b.style === "outline" || b.style === "underline" || b.style === "filled" ? b.style : which === "primary" ? "filled" : "outline"
+  const filledSecond = which === "secondary" && style === "filled"
+  const defFill = which === "primary" ? "var(--sh-primary)" : filledSecond ? "var(--sh-secondary)" : "transparent"
+  const defText = which === "primary" ? "var(--sh-on-primary)" : filledSecond ? "var(--sh-on-secondary)" : "var(--sh-text)"
   const fill = color(b.fill) ?? defFill
   const text = color(b.text) ?? (style === "filled" ? defText : which === "primary" ? "var(--sh-primary)" : "var(--sh-text)")
   const border = color(b.border) ?? (style === "outline" ? text : "transparent")
@@ -399,7 +429,10 @@ function buttonRules(scope: string, which: "primary" | "secondary", b: Record<st
   const tracking = word(TRACKING, b.letter_spacing)
 
   const d: string[] = []
-  if (style === "filled") d.push(`background: ${fill} !important;`, `color: ${text} !important;`, `border: var(--sh-border-width, 1px) solid ${border} !important;`)
+  const sweep = style === "filled" ? gradient(b) : null
+  // (border-box: the gradient runs under the transparent edge, no seam)
+  if (sweep) d.push("background-origin: border-box !important;")
+  if (style === "filled") d.push(`background: ${sweep ?? fill} !important;`, `color: ${text} !important;`, `border: var(--sh-border-width, 1px) solid ${border} !important;`)
   if (style === "outline") d.push("background: transparent !important;", `color: ${text} !important;`, `border: var(--sh-border-width, 1.5px) solid ${border} !important;`)
   if (style === "underline")
     d.push(
@@ -416,6 +449,9 @@ function buttonRules(scope: string, which: "primary" | "secondary", b: Record<st
   if (size && style !== "underline") d.push(`padding: ${BUTTON_PAD[size]};`, `font-size: ${BUTTON_TEXT[size]};`, "height: auto;")
   d.push("transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease;")
   out.push(`${all} { ${d.join(" ")} }`)
+  // The home blocks' own main button (hero, text + picture, banner, newsletter) takes the gradient too.
+  if (sweep && which === "primary")
+    out.push(`${scoped(scope, ".sh-btn.bg-theme-primary")} { background-image: ${sweep}; background-origin: border-box; ${color(b.text) ? `color: ${text};` : ""} border-color: transparent; }`)
   // Medusa's buttons draw a gradient sheen in ::after; it fights a flat brand fill.
   out.push(`${scoped(scope, medusa.split(",").map((s) => `${s.trim()}::after`).join(", "))} { background: none !important; box-shadow: none !important; }`)
   const h: string[] = []
@@ -575,5 +611,8 @@ function componentRules(scope: string, v: Record<string, Record<string, unknown>
   const hero = v.hero || {}
   const hh = word(HERO_HEIGHT, hero.height)
   if (hh) out.push(`${S(`[data-sh-part~="hero"]`)} { min-height: ${hh}; }`)
+  // The hero's background as a gradient. A hero picture, where there is one, covers it.
+  const heroSweep = gradient(hero)
+  if (heroSweep) out.push(`${S(`[data-sh-part~="hero"], [data-sh-el="hero-surface"]`)} { background-image: ${heroSweep}; }`)
   return out
 }

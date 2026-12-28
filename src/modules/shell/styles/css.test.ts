@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { buildShellCss, color, fontStack, length } from "./css.ts"
+import { buildShellCss, color, fontStack, gradient, length } from "./css.ts"
 import { DEFAULT_PALETTE, readShellStyles, styleText, styleWord } from "./read.ts"
 
 const shellTheme = (values: Record<string, Record<string, unknown>> = {}, palette: Record<string, string> = {}) => ({
@@ -274,6 +274,75 @@ describe("phone layout", () => {
     assert.ok(css.includes("body .sh-image-frame { border-radius: var(--sh-radius-image); overflow: hidden; }"))
     assert.ok(css.includes("body .sh-card-frame { border-radius: var(--sh-radius-card); }"))
     assert.ok(!sheet({ shape: { radius_image: "0px" } }).includes(".sh-card-frame"))
+  })
+})
+
+describe("gradients and heading colour", () => {
+  const sheet = (values: Record<string, Record<string, unknown>>) => buildShellCss(readShellStyles(shellTheme(values))!)
+
+  it("builds a gradient of two, three or four checked colours", () => {
+    assert.equal(gradient({ gradient_from: "#F7F4EF", gradient_to: "primary" }), "linear-gradient(to bottom, #f7f4ef, var(--sh-primary))")
+    assert.equal(
+      gradient({ gradient_from: "#f7f4ef", gradient_via: "accent", gradient_to: "#dfe7ef", gradient_direction: "to_right" }),
+      "linear-gradient(to right, #f7f4ef, var(--sh-accent), #dfe7ef)"
+    )
+    assert.equal(
+      gradient({ gradient_from: "#f7f4ef", gradient_via: "#f3e3d3", gradient_via_2: "#ead7e6", gradient_to: "#dfe7ef", gradient_direction: "diagonal" }),
+      "linear-gradient(135deg, #f7f4ef, #f3e3d3, #ead7e6, #dfe7ef)"
+    )
+    // a midpoint moves a two-colour gradient only
+    assert.equal(gradient({ gradient_from: "#000000", gradient_to: "#ffffff", gradient_midpoint: 40 }), "linear-gradient(to bottom, #000000, 40%, #ffffff)")
+    assert.equal(gradient({ gradient_from: "#000000", gradient_via: "#888888", gradient_to: "#ffffff", gradient_midpoint: 40 }), "linear-gradient(to bottom, #000000, #888888, #ffffff)")
+  })
+
+  it("draws nothing for half a gradient, and nothing a store typed reaches the sheet", () => {
+    assert.equal(gradient(undefined), null)
+    assert.equal(gradient({ gradient_from: "#000000" }), null)
+    assert.equal(gradient({ gradient_to: "#000000" }), null)
+    assert.equal(gradient({ gradient_from: "red", gradient_to: "#000000" }), null)
+    assert.equal(gradient({ gradient_from: "url(https://evil.example/x.png)", gradient_to: "#000000" }), null)
+    const hostile = "to right, red); } body { display: none } .x { background: url(https://evil.example"
+    const g = gradient({ gradient_from: "#000000", gradient_to: "#ffffff", gradient_direction: hostile, gradient_via: hostile, gradient_via_2: hostile, gradient_midpoint: hostile })
+    assert.equal(g, "linear-gradient(to bottom, #000000, #ffffff)")
+    for (const m of [5, 95, 50.5, "50", NaN, Infinity]) assert.equal(gradient({ gradient_from: "#000000", gradient_to: "#ffffff", gradient_midpoint: m }), "linear-gradient(to bottom, #000000, #ffffff)")
+    // a fourth colour with no third is left out
+    assert.equal(gradient({ gradient_from: "#000000", gradient_via_2: "#888888", gradient_to: "#ffffff" }), "linear-gradient(to bottom, #000000, #ffffff)")
+    const css = sheet({ hero: { gradient_from: "#000000", gradient_to: "#ffffff", gradient_direction: hostile } })
+    assert.ok(!css.includes("evil") && !css.includes("display: none"))
+  })
+
+  it("draws the hero's gradient on the shell heroes and the classic hero's surface", () => {
+    const css = sheet({ hero: { gradient_from: "#f7f4ef", gradient_to: "#dfe7ef" } })
+    assert.ok(css.includes(`body [data-sh-part~="hero"], body [data-sh-el="hero-surface"] { background-image: linear-gradient(to bottom, #f7f4ef, #dfe7ef); }`))
+  })
+
+  it("draws a filled button's gradient in place of its flat colour, and on the home blocks' main button", () => {
+    const css = sheet({ button_primary: { gradient_from: "primary", gradient_to: "#2f2233", gradient_direction: "to_right" } })
+    assert.match(css, /body \.sh-btn-primary { background-origin: border-box !important; background: linear-gradient\(to right, var\(--sh-primary\), #2f2233\) !important;/)
+    assert.ok(css.includes(`body .sh-btn.bg-theme-primary { background-image: linear-gradient(to right, var(--sh-primary), #2f2233);`))
+    // an outline button has no box to fill
+    const outline = sheet({ button_primary: { style: "outline", gradient_from: "primary", gradient_to: "#2f2233" } })
+    assert.ok(!outline.includes("linear-gradient"))
+    // the second button's gradient stays on the second button
+    const second = sheet({ button_secondary: { style: "filled", gradient_from: "#111827", gradient_to: "#374151" } })
+    assert.ok(second.includes("body .sh-btn-secondary { background-origin: border-box !important; background: linear-gradient(to bottom, #111827, #374151) !important;"))
+    assert.ok(!second.includes(".sh-btn.bg-theme-primary"))
+    // a filled second button with no colours of its own uses the second brand colour
+    assert.match(sheet({ button_secondary: { style: "filled" } }), /body \.sh-btn-secondary { background: var\(--sh-secondary\) !important; color: var\(--sh-on-secondary\) !important;/)
+  })
+
+  it("a store with no gradient gets a sheet with none", () => {
+    assert.ok(!sheet({ button_primary: { fill: "primary" }, hero: { height: "tall" }, type: { h1_size: "44px" } }).includes("gradient"))
+  })
+
+  it("colours every heading, but not one on a picture, the banner, the footer or the header", () => {
+    const css = sheet({ type: { heading_color: "primary" } })
+    assert.ok(css.includes("--sh-heading-color: var(--sh-primary);"))
+    const rule = css.split("\n").find((l) => l.includes("{ color: var(--sh-heading-color); }"))!
+    assert.ok(rule)
+    for (const n of [1, 2, 3, 4, 5, 6]) assert.ok(rule.includes(`body h${n}:not(.text-white):not(.sh-on-image *):not([data-theme-section="footer"] *):not([data-theme-section="nav"] *):not([data-shell-type="banner"] *)`), `h${n}`)
+    assert.ok(!sheet({ type: { h1_size: "44px" } }).includes("--sh-heading-color"))
+    assert.ok(!sheet({ type: { heading_color: "red; } body { display: none" } }).includes("--sh-heading-color"))
   })
 })
 
