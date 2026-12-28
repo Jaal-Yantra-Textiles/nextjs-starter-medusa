@@ -55,6 +55,7 @@ const Hero = ({ theme, isThemeEditor }: { theme?: WebsiteTheme | null; isThemeEd
     return (
       <div className="w-full border-b border-ui-border-base" {...sectionAttrs}>
         <div
+          data-sh-el="hero-surface"
           className="content-container grid grid-cols-1 small:grid-cols-2"
           style={{ minHeight }}
         >
@@ -101,6 +102,7 @@ const Hero = ({ theme, isThemeEditor }: { theme?: WebsiteTheme | null; isThemeEd
   return (
     <div className="w-full border-b border-ui-border-base" {...sectionAttrs}>
       <div
+        data-sh-el="hero-surface"
         className="w-full relative bg-ui-bg-subtle overflow-hidden"
         style={{ height: minHeight }}
       >
