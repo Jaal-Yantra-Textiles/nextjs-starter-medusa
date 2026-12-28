@@ -71,6 +71,18 @@ jobs:
       - name: Store credit helper tests
         run: node --test src/lib/util/store-credit.test.ts
 
+  # The store's sign-up box: only a 2xx from the backend reads as "saved".
+  store-signup-helpers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Store sign-up helper tests
+        run: node --test src/lib/util/store-signup.test.ts
+
   # Which backend a store uses (#343): the allowlist that keeps a shopper's
   # cart, login and payment on JYT or a store's own listed backend.
   store-backend-helpers:
