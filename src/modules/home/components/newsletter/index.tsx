@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
 import { WebsiteTheme } from "@lib/data/website"
+import SignupForm from "@modules/common/components/signup-form"
 
 export default function Newsletter({
   theme,
@@ -31,64 +31,16 @@ export default function Newsletter({
             {heading}
           </h2>
           <p className="text-ui-fg-subtle mb-6">{description}</p>
-          <NewsletterForm
+          <SignupForm
+            source="home_signup"
             placeholder={placeholder}
             buttonText={buttonText}
-            isThemeEditor={isThemeEditor}
+            successMessage={config?.success_text}
+            interest={config?.interest}
+            disabled={isThemeEditor}
           />
         </div>
       </div>
     </div>
-  )
-}
-
-function NewsletterForm({
-  placeholder,
-  buttonText,
-  isThemeEditor,
-}: {
-  placeholder: string
-  buttonText: string
-  isThemeEditor?: boolean
-}) {
-  const [email, setEmail] = useState("")
-  const [submitted, setSubmitted] = useState(false)
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (isThemeEditor) return
-    if (!email) return
-    // In production this would call a newsletter API
-    setSubmitted(true)
-  }
-
-  if (submitted) {
-    return (
-      <p className="text-theme-primary font-medium py-3">
-        Thanks for subscribing!
-      </p>
-    )
-  }
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex flex-col small:flex-row gap-3 justify-center"
-    >
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder={placeholder}
-        className="flex-1 max-w-sm px-4 py-3 border border-ui-border-base rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-theme-primary/20 focus:border-theme-primary"
-        required
-      />
-      <button
-        type="submit"
-        className="sh-btn px-6 py-3 bg-theme-primary text-white rounded-md font-medium hover:opacity-90 transition-opacity text-sm"
-      >
-        {buttonText}
-      </button>
-    </form>
   )
 }

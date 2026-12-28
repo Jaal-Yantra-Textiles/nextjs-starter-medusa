@@ -4,6 +4,13 @@ import { headers } from "next/headers"
 import { sdk } from "@lib/config"
 import { getCacheOptions } from "./cookies"
 import { requestHost } from "@lib/util/request-host"
+import {
+  looksLikeEmail,
+  signupBody,
+  signupResultOf,
+  type SignupResult,
+  type SignupSource,
+} from "@lib/util/store-signup"
 
 export type AnimationType =
   | "none"
@@ -162,6 +169,10 @@ export type WebsiteTheme = {
       description?: string
       placeholder?: string
       button_text?: string
+      /** Shown in place of the box once the email is saved. */
+      success_text?: string
+      /** Saved with each sign-up, e.g. "pre_order". */
+      interest?: string
     }
     /** How it's made: numbered steps, up to 6. */
     process_steps?: {
@@ -354,6 +365,46 @@ export async function getWebsite(
     // working webhook is the exact trap this guards against.
     cache: WEBSITE_CACHE_TTL_SECONDS > 0 ? "force-cache" : "no-store",
   })
+}
+
+/**
+ * POST /web/website/:domain/signup — a visitor leaves their email in the
+ * store's sign-up box. Saved on THIS store's own list.
+ *
+ * The store is the one the request came in on, never one the browser names.
+ * Returns `ok: true` only when the backend answered 2xx: the box must never
+ * thank someone whose email was not saved.
+ */
+export async function signUpForStoreUpdates(input: {
+  email: string
+  source: SignupSource
+  interest?: string
+  page?: string
+  /** The hidden field's value; a person leaves it empty. */
+  trap?: string
+}): Promise<SignupResult> {
+  if (!looksLikeEmail(input?.email)) return { ok: false, reason: "invalid" }
+
+  try {
+    const hdrs = await headers()
+    const domain = await getStorefrontDomain()
+    // The shopper's address, so the backend's per-IP limit counts shoppers
+    // and not this server.
+    const ip =
+      hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() || hdrs.get("x-real-ip")?.trim() || ""
+    await sdk.client.fetch(`/web/website/${domain}/signup`, {
+      method: "POST",
+      body: signupBody(input),
+      headers: ip ? { "x-forwarded-for": ip } : {},
+      cache: "no-store",
+    })
+    return { ok: true }
+  } catch (e: any) {
+    const status = Number(e?.status ?? e?.response?.status)
+    const result = signupResultOf(Number.isFinite(status) ? status : 0)
+    // A thrown error is never a success, whatever status it carries.
+    return result.ok ? { ok: false, reason: "failed" } : result
+  }
 }
 
 export type UnsubscribeInfo = { found: boolean; email: string | null }

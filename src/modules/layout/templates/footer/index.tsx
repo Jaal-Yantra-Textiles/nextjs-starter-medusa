@@ -2,9 +2,10 @@ import { listCategories } from "@lib/data/categories"
 import { listCollections } from "@lib/data/collections"
 import { STORE_NAME } from "@lib/constants"
 import { WebsiteTheme } from "@lib/data/website"
-import { Button, Heading, Input, Text, clx } from "@medusajs/ui"
+import { Heading, Text, clx } from "@medusajs/ui"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SignupForm from "@modules/common/components/signup-form"
 import { readShellStyles } from "@modules/shell/styles/read"
 
 // Pages seeded by seedDefaultPagesWorkflow on the backend. Rendering them
@@ -92,22 +93,9 @@ export default async function Footer({ theme }: { theme?: WebsiteTheme | null })
           >
             {newsletterDescription}
           </Text>
-          <form
-            className="flex flex-col xsmall:flex-row gap-2 max-w-md"
-            method="POST"
-            action="/api/newsletter"
-          >
-            <Input
-              type="email"
-              name="email"
-              required
-              placeholder="you@example.com"
-              aria-label="Email address"
-            />
-            <Button type="submit" variant="primary">
-              Subscribe
-            </Button>
-          </form>
+          <div className="max-w-md">
+            <SignupForm source="footer_signup" placeholder="you@example.com" align="start" />
+          </div>
         </section>
         <div className="flex flex-col gap-y-6 xsmall:flex-row items-start justify-between py-40">
           <div>
