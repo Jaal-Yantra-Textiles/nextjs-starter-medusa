@@ -73,7 +73,7 @@ export default function Banner({
           {ctaText && (
             <LocalizedClientLink
               href={ctaLink}
-              className={`inline-block px-8 py-3 rounded-md font-medium transition-opacity hover:opacity-90 ${
+              className={`sh-btn inline-block px-8 py-3 rounded-md font-medium transition-opacity hover:opacity-90 ${
                 isDark
                   ? "bg-white text-ui-fg-base"
                   : "bg-theme-primary text-white"

@@ -163,7 +163,7 @@ describe("buildShellCss", () => {
       )!
     )
     assert.match(css, /--sh-h1: 72px;/)
-    assert.match(css, /h1:not\(\.sh-display\), body h1\[class\]:not\(\.sh-display\) { font-size: var\(--sh-h1\); }/)
+    assert.match(css, /h1:not\(\.sh-display\), body h1\[class\]:not\(\.sh-display\) { font-size: min\(var\(--sh-h1\), max\(11vw, 20px\)\); overflow-wrap: break-word; }/)
     assert.match(css, /--sh-heading-case: uppercase;/)
     assert.match(css, /--sh-container: 1680px;/)
     assert.match(css, /--sh-section-gap: 88px;/)
@@ -225,3 +225,55 @@ describe("buildShellCss", () => {
     assert.match(css, /--sh-font-heading: 'Lora', /)
   })
 })
+
+describe("phone layout", () => {
+  const sheet = (values: Record<string, Record<string, unknown>>) => buildShellCss(readShellStyles(shellTheme(values))!)
+
+  it("caps every heading size by the screen width, never below the level's floor", () => {
+    const css = sheet({ type: { h1_size: "160px", h2_size: "36px", h3_size: "26px", h6_size: "12px" } })
+    assert.match(css, /body h1\[class\]:not\(\.sh-display\) { font-size: min\(var\(--sh-h1\), max\(11vw, 20px\)\);/)
+    assert.match(css, /body h2\[class\]:not\(\.sh-display\) { font-size: min\(var\(--sh-h2\), max\(9vw, 18px\)\);/)
+    assert.match(css, /body h3\[class\]:not\(\.sh-display\) { font-size: min\(var\(--sh-h3\), max\(7vw, 16px\)\);/)
+    assert.match(css, /body h6\[class\]:not\(\.sh-display\) { font-size: min\(var\(--sh-h6\), max\(5vw, 12px\)\);/)
+    // no heading is ever given a bare fixed size
+    assert.ok(!/h\d[^{]*{ font-size: var\(--sh-h\d\); }/.test(css))
+  })
+
+  it("draws the classic hero's second line in the body font, after the heading rules", () => {
+    const css = sheet({ type: { h2_size: "36px" } })
+    const sub = css.indexOf('h2[data-sh-el="hero-subtitle"][class]')
+    assert.ok(sub > css.indexOf("h2[class]:not(.sh-display)"), "must come after the h2 size rule to win")
+    assert.match(css, /h2\[data-sh-el="hero-subtitle"\]\[class\] { font-family: var\(--sh-font-body\); font-size: clamp\(/)
+  })
+
+  it("sizes the shop's NAME with logo.size when there is no logo picture", () => {
+    for (const [size, text] of [["small", "1.125rem"], ["medium", "1.5rem"], ["large", "2rem"]] as const) {
+      const css = sheet({ logo: { size } })
+      // the variables every header reads (bar name, editorial wordmark)
+      assert.ok(css.includes(`body [data-testid="nav-store-link"], body .sh-logo { --sh-logo-text: ${text}; --sh-logo-wordmark: clamp(`), size)
+      // the classic bar's name takes the size directly; the shell headers' names are left to their own rule
+      assert.ok(css.includes(`body [data-theme-section="nav"] [data-testid="nav-store-link"]:not(.sh-logo):not(.shell-ed-logo) { font-size: ${text};`), size)
+    }
+    assert.ok(!sheet({ logo: { size: "huge; } body { display:none" } }).includes("--sh-logo-text"))
+    assert.ok(!sheet({ logo: { font: "heading" } }).includes("--sh-logo-text"))
+  })
+
+  it("keeps the footer's small print readable on a coloured footer", () => {
+    const css = sheet({ footer: { background: "primary", text: "on_primary" } })
+    assert.ok(css.includes(`body [data-theme-section="footer"] { --fg-subtle: color-mix(in srgb, var(--sh-on-primary) 86%, transparent); --fg-muted: color-mix(in srgb, var(--sh-on-primary) 78%, transparent); }`))
+    assert.ok(css.includes(`body [data-theme-section="footer"] input, body [data-theme-section="footer"] select, body [data-theme-section="footer"] textarea { --fg-subtle: var(--sh-text-muted); --fg-muted: var(--sh-text-muted); }`))
+    // a muted colour the shop chose itself is left alone
+    assert.ok(!sheet({ footer: { text: "on_primary", muted_text: "#ffffff" } }).includes("color-mix"))
+    assert.ok(sheet({ footer: { muted_text: "#ffffff" } }).includes(`body [data-theme-section="footer"] textarea { --fg-subtle: var(--sh-text-muted);`))
+    // and a footer with no text colour keeps the page's
+    assert.ok(!sheet({ footer: { background: "primary" } }).includes("color-mix"))
+  })
+
+  it("rounds picture frames and cards from the shape tokens", () => {
+    const css = sheet({ shape: { radius_image: "0px", radius_card: "0px" } })
+    assert.ok(css.includes("body .sh-image-frame { border-radius: var(--sh-radius-image); overflow: hidden; }"))
+    assert.ok(css.includes("body .sh-card-frame { border-radius: var(--sh-radius-card); }"))
+    assert.ok(!sheet({ shape: { radius_image: "0px" } }).includes(".sh-card-frame"))
+  })
+})
+

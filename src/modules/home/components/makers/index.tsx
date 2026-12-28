@@ -56,7 +56,7 @@ export default function Makers({
         <div className={`grid grid-cols-1 ${cols} gap-6 small:gap-8`}>
           {makers.map((m, i) => {
             const card = (
-              <div className="h-full flex flex-col bg-ui-bg-base rounded-lg overflow-hidden border border-ui-border-base">
+              <div className="sh-card-frame h-full flex flex-col bg-ui-bg-base rounded-lg overflow-hidden border border-ui-border-base">
                 {/* A photo gets a tall frame; without one, a small initials
                     badge, so a card is not mostly an empty grey box. */}
                 {m.image_url ? (

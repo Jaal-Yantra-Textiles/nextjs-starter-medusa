@@ -42,7 +42,7 @@ export default function ProcessSteps({
           {steps.map((step, i) => (
             <li key={i} className="flex flex-col gap-4">
               {step.image_url && (
-                <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-ui-bg-subtle">
+                <div className="sh-image-frame relative aspect-[4/3] rounded-lg overflow-hidden bg-ui-bg-subtle">
                   <img
                     src={step.image_url}
                     alt={step.title || ""}
@@ -58,7 +58,7 @@ export default function ProcessSteps({
                 >
                   {i + 1}
                 </span>
-                <div>
+                <div className="min-w-0">
                   {step.title && (
                     <h3 className="text-lg font-semibold text-ui-fg-base">{step.title}</h3>
                   )}

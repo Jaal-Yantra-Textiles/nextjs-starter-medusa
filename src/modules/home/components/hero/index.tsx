@@ -2,6 +2,7 @@ import { Heading, Text } from "@medusajs/ui"
 import { STORE_NAME } from "@lib/constants"
 import { WebsiteTheme, AnimationType } from "@lib/data/website"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { readShellStyles } from "@modules/shell/styles/read"
 import HeroAnimationWrapper from "./hero-animation-wrapper"
 
 const Hero = ({ theme, isThemeEditor }: { theme?: WebsiteTheme | null; isThemeEditor?: boolean }) => {
@@ -9,7 +10,9 @@ const Hero = ({ theme, isThemeEditor }: { theme?: WebsiteTheme | null; isThemeEd
   const animations = theme?.animations
   const layout = hero?.layout || "center"
   const title = hero?.title || STORE_NAME
-  const subtitle = hero?.subtitle || "Welcome to our store"
+  // A store on the shell drawing shows only what it wrote: no stand-in line.
+  // Every other store keeps the old "Welcome to our store" fallback.
+  const subtitle = hero?.subtitle || (readShellStyles(theme) ? "" : "Welcome to our store")
   const description = hero?.description
   const badgeText = hero?.badge_text
   const bgImage = hero?.background_image_url
@@ -188,7 +191,9 @@ function HeroContent({
         </Heading>
         <Heading
           level="h2"
+          data-sh-el="hero-subtitle"
           className={`text-xl small:text-3xl leading-10 ${subtitleColor} font-normal mt-2`}
+          style={subtitle ? undefined : { display: "none" }}
         >
           {subtitle}
         </Heading>
@@ -214,7 +219,7 @@ function HeroContent({
         <LocalizedClientLink
           href={ctaLink}
           data-theme-el="cta"
-          className="inline-block px-6 py-3 bg-theme-primary text-white rounded-md hover:opacity-90 transition-opacity font-medium"
+          className="sh-btn inline-block px-6 py-3 bg-theme-primary text-white rounded-md hover:opacity-90 transition-opacity font-medium"
           style={ctaText ? undefined : { display: "none" }}
         >
           {ctaText || ""}
@@ -222,7 +227,7 @@ function HeroContent({
         <LocalizedClientLink
           href={secondaryCtaLink}
           data-theme-el="secondary-cta"
-          className={`inline-block px-6 py-3 rounded-md border transition-colors font-medium ${
+          className={`sh-btn inline-block px-6 py-3 rounded-md border transition-colors font-medium ${
             hasOverlay
               ? "border-white/50 text-white hover:bg-white/10"
               : "border-ui-border-base text-ui-fg-base hover:bg-ui-bg-subtle-hover"
