@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
-import { getWebsitePage } from "@lib/data/website"
+import { getWebsite, getWebsitePage } from "@lib/data/website"
+import { getRegion } from "@lib/data/regions"
+import ShellElements from "@modules/shell/render"
+import { readShell } from "@modules/shell/types"
+import { readShellStyles } from "@modules/shell/styles/read"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import TipTapViewer from "@modules/website/components/tiptap-viewer"
 import { buildBlockStyle, bentoSpanClass } from "@modules/website/components/block-style-helpers"
@@ -14,6 +18,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
+  // The shell drawing (jyt#3033): a page of the shell names itself.
+  const theme = (await getWebsite().catch(() => null))?.theme
+  const shellPage = readShellStyles(theme) ? readShell(theme)?.pages.find((p) => p.slug === slug) : undefined
+  if (shellPage) {
+    return {
+      title: shellPage.seo?.title || shellPage.title,
+      ...(shellPage.seo?.description ? { description: shellPage.seo.description } : {}),
+    }
+  }
   try {
     const page = await getWebsitePage(undefined, slug)
     return { title: page?.title || "Page" }
@@ -26,12 +39,32 @@ export default async function Page({
   params,
   searchParams,
 }: {
-  params: Promise<{ slug: string }>
+  params: Promise<{ slug: string; countryCode?: string }>
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const { slug } = await params
+  const { slug, countryCode } = await params
   const search = await searchParams
   const isVisualEditor = search.visual_editor === "true"
+
+  // The shell drawing (jyt#3033): a custom page of the shell wins over a CMS
+  // page with the same address, for a store whose drawing is "shell" only.
+  // Its elements are drawn by the same fixed map as the home page.
+  const website = await getWebsite().catch(() => null)
+  const shellPage = readShellStyles(website?.theme)
+    ? readShell(website?.theme)?.pages.find((p) => p.slug === slug)
+    : undefined
+  if (shellPage) {
+    const region = countryCode ? await getRegion(countryCode) : null
+    if (!region) notFound()
+    return (
+      <div data-shell-page={shellPage.id} data-sh-page="page">
+        <header className="content-container pt-12 small:pt-20 pb-4">
+          <h1 className="text-3xl small:text-5xl">{shellPage.title}</h1>
+        </header>
+        <ShellElements elements={shellPage.elements} theme={website?.theme} region={region!} />
+      </div>
+    )
+  }
 
   let page: Awaited<ReturnType<typeof getWebsitePage>> | null = null
   try {

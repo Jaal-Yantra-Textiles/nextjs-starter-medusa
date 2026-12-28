@@ -14,6 +14,8 @@ import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
+import { useTheme } from "@lib/context/theme-context"
+import { readShellStyles, styleText } from "@modules/shell/styles/read"
 import { usePathname } from "next/navigation"
 import { Fragment, useEffect, useRef, useState } from "react"
 
@@ -22,6 +24,8 @@ const CartDropdown = ({
 }: {
   cart?: HttpTypes.StoreCart | null
 }) => {
+  // The shell drawing (jyt#3033) can name the drawer; classic keeps "Cart".
+  const drawerHeading = styleText(readShellStyles(useTheme()), "cart_drawer", "heading", 80)
   const [activeTimer, setActiveTimer] = useState<NodeJS.Timer | undefined>(
     undefined
   )
@@ -103,7 +107,7 @@ const CartDropdown = ({
             data-testid="nav-cart-dropdown"
           >
             <div className="p-4 flex items-center justify-center">
-              <h3 className="text-large-semi">Cart</h3>
+              <h3 className="text-large-semi">{drawerHeading || "Cart"}</h3>
             </div>
             {cartState && cartState.items?.length ? (
               <>

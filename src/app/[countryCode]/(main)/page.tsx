@@ -24,6 +24,9 @@ import {
 import { getRequestBaseURL } from "@lib/util/base-url"
 
 import ThemeEditorBridge from "@modules/layout/components/theme-editor-bridge"
+import ShellElements from "@modules/shell/render"
+import { readShell } from "@modules/shell/types"
+import { readShellStyles } from "@modules/shell/styles/read"
 
 
 export async function generateMetadata(props: {
@@ -106,6 +109,15 @@ export default async function Home(props: {
   if (!region) return null
 
   const theme = website?.theme
+
+  // The shell drawing (jyt#3033): a store that turned it on is drawn from its
+  // shell, so every block type takes its real place in the order. Every other
+  // store (including one whose theme carries a shell but no switch) as before.
+  const shell = readShellStyles(theme) ? readShell(theme) : null
+  if (shell && !isThemeEditor) {
+    return <ShellElements elements={shell.home} theme={theme} region={region} />
+  }
+
   const hs = theme?.home_sections
   const animations = theme?.animations
   const animationsEnabled = animations?.enabled !== false

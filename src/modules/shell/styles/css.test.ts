@@ -1,0 +1,227 @@
+// The drawing engine (jyt#3033). Node's own runner:
+//   node --test src/modules/shell/styles/css.test.ts
+import assert from "node:assert/strict"
+import { describe, it } from "node:test"
+
+import { buildShellCss, color, fontStack, length } from "./css.ts"
+import { DEFAULT_PALETTE, readShellStyles, styleText, styleWord } from "./read.ts"
+
+const shellTheme = (values: Record<string, Record<string, unknown>> = {}, palette: Record<string, string> = {}) => ({
+  colors: { primary: "#5b3462" },
+  shell: { schema_version: 1, home: [], pages: [], styles: { drawing: "shell", values, palette } },
+})
+
+describe("readShellStyles: the switch", () => {
+  it("is off for every store that did not turn on the shell drawing", () => {
+    const off = [
+      undefined,
+      null,
+      {},
+      { colors: { primary: "#000000" } },
+      { shell: { schema_version: 1, home: [], pages: [] } },
+      { shell: { styles: {} } },
+      { shell: { styles: { drawing: "classic", values: { palette: { text: "#000000" } } } } },
+      { shell: { styles: { drawing: "SHELL" } } },
+      { shell: { styles: { drawing: ["shell"] } } },
+      { shell: { styles: "shell" } },
+      { shell: { styles: { values: { header: { background: "#000000" } } } } },
+    ]
+    for (const theme of off) assert.equal(readShellStyles(theme), null, JSON.stringify(theme))
+  })
+
+  it("is on only for drawing exactly 'shell'", () => {
+    const s = readShellStyles(shellTheme())
+    assert.ok(s)
+    assert.deepEqual(s!.palette, DEFAULT_PALETTE)
+  })
+
+  it("keeps hex palette roles, drops anything else", () => {
+    const s = readShellStyles(
+      shellTheme({}, { primary: "#5B3462", text: "red", background: "#fff", link: "#12345g", nope: "#000000" } as any)
+    )!
+    assert.equal(s.palette.primary, "#5b3462")
+    assert.equal(s.palette.text, DEFAULT_PALETTE.text)
+    assert.equal(s.palette.background, DEFAULT_PALETTE.background)
+    assert.equal(s.palette.link, DEFAULT_PALETTE.link)
+    assert.equal((s.palette as any).nope, undefined)
+  })
+
+  it("drops objects, arrays and odd keys from the values", () => {
+    const s = readShellStyles(
+      shellTheme({
+        header: { background: "#000000", sticky: true, bad: { x: 1 } as any, list: [1] as any, "x}y": "1px" },
+        "__proto__": { polluted: "yes" } as any,
+        "Bad Scope": { a: "b" },
+      })
+    )!
+    assert.deepEqual(s.values.header, { background: "#000000", sticky: true })
+    assert.equal(({} as any).polluted, undefined)
+    assert.equal(s.values["Bad Scope"], undefined)
+  })
+
+  it("reads words and text safely", () => {
+    const s = readShellStyles(shellTheme({ cart: { heading: "  Your bag  " }, header: { height: "tall" } }))
+    assert.equal(styleText(s, "cart", "heading"), "Your bag")
+    assert.equal(styleText(s, "cart", "missing"), null)
+    assert.equal(styleText(null, "cart", "heading"), null)
+    assert.equal(styleWord(s, "header", "height", ["compact", "normal", "tall"] as const), "tall")
+    assert.equal(styleWord(s, "header", "height", ["compact"] as const), null)
+  })
+})
+
+describe("value checks", () => {
+  it("lengths: px or rem in range only", () => {
+    assert.equal(length("16px", 12, 22), "16px")
+    assert.equal(length("1.25rem", 12, 22), "1.25rem")
+    assert.equal(length("0", 0, 8), "0")
+    assert.equal(length("40px", 12, 22), null)
+    assert.equal(length("10vw", 0, 999), null)
+    assert.equal(length("calc(1px)", 0, 999), null)
+    assert.equal(length("16px;}", 0, 999), null)
+    assert.equal(length(16, 0, 999), null)
+  })
+  it("colours: hex or role only", () => {
+    assert.equal(color("#AABBCC"), "#aabbcc")
+    assert.equal(color("text_muted"), "var(--sh-text-muted)")
+    assert.equal(color("red"), null)
+    assert.equal(color("#abc"), null)
+    assert.equal(color("url(x)"), null)
+    assert.equal(color("var(--x)"), null)
+  })
+  it("fonts: a plain name becomes a quoted stack; braces and semicolons never pass", () => {
+    assert.match(fontStack("Fraunces")!, /^'Fraunces', /)
+    assert.equal(fontStack("x;} body{color:red"), null)
+    assert.equal(fontStack("x\"), url(evil)"), null)
+    assert.equal(fontStack(42), null)
+  })
+})
+
+describe("buildShellCss", () => {
+  const hostile = [
+    "url(https://evil.example/x.png)",
+    "red; } body { display:none",
+    "@import 'x'",
+    "</style><script>alert(1)</script>",
+    "expression(alert(1))",
+    "#123456; background:url(x)",
+    "16px}",
+    "var(--x)",
+  ]
+
+  it("never lets a hostile value into the sheet, whatever the key", () => {
+    const values: Record<string, Record<string, unknown>> = {}
+    const scopes = [
+      "palette", "type", "space", "shape", "shadow", "button_primary", "button_secondary", "link", "image",
+      "header", "logo", "nav", "mobile_menu", "footer", "cart", "cart_drawer", "product_card", "product_info",
+      "related_products", "collection_page", "checkout", "page", "form", "loading", "hero", "empty_state",
+    ]
+    const keys = [
+      "background", "text", "muted_text", "border_color", "border_width", "padding", "font", "case", "align", "radius",
+      "shadow", "fill", "border", "hover_fill", "hover_text", "size", "weight", "letter_spacing", "style", "color",
+      "hover_color", "underline", "aspect", "hover", "filter", "body_size", "h1_size", "section_gap", "container_width",
+      "radius_button", "radius_image", "height", "max_height", "link_color", "summary_background", "width", "title_size",
+      "price_size", "variant", "columns", "max_width", "focus_color", "card", "header", "heading", "title", "body",
+    ]
+    for (const bad of hostile) {
+      for (const s of scopes) {
+        values[s] = {}
+        for (const k of keys) values[s][k] = bad
+      }
+      const css = buildShellCss(readShellStyles(shellTheme(values))!)
+      assert.ok(!/url\(|@import|<\/style|<script|expression\(|display:none|evil/i.test(css), `leaked: ${bad}`)
+      // braces stay balanced: no value closed a rule early
+      assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length)
+    }
+  })
+
+  it("never writes text settings (headings, messages) into the sheet", () => {
+    const css = buildShellCss(
+      readShellStyles(shellTheme({ cart: { heading: "Bag-of-wonders" }, empty_state: { title: "Nothing-here-yet" } }))!
+    )
+    assert.ok(!css.includes("Bag-of-wonders"))
+    assert.ok(!css.includes("Nothing-here-yet"))
+  })
+
+  it("draws the palette and points Medusa's and the old theme's variables at it", () => {
+    const css = buildShellCss(readShellStyles(shellTheme({}, { background: "#f4efe6", text: "#2a1f2d", primary: "#5b3462" }))!)
+    assert.match(css, /--sh-background: #f4efe6;/)
+    assert.match(css, /--sh-text: #2a1f2d;/)
+    assert.match(css, /--bg-base: var\(--sh-background\);/)
+    assert.match(css, /--fg-base: var\(--sh-text\);/)
+    assert.match(css, /--theme-primary: var\(--sh-primary\);/)
+  })
+
+  it("maps tokens to their variables", () => {
+    const css = buildShellCss(
+      readShellStyles(
+        shellTheme({
+          type: { h1_size: "72px", heading_case: "uppercase", body_size: "15px" },
+          space: { container_width: "wide", section_gap: "lg" },
+          shape: { radius_button: "999px", radius_image: "4px" },
+          image: { aspect: "portrait", filter: "warm" },
+        })
+      )!
+    )
+    assert.match(css, /--sh-h1: 72px;/)
+    assert.match(css, /h1:not\(\.sh-display\), body h1\[class\]:not\(\.sh-display\) { font-size: var\(--sh-h1\); }/)
+    assert.match(css, /--sh-heading-case: uppercase;/)
+    assert.match(css, /--sh-container: 1680px;/)
+    assert.match(css, /--sh-section-gap: 88px;/)
+    assert.match(css, /--sh-radius-button: 999px;/)
+    assert.match(css, /--sh-image-aspect: 3 \/ 4;/)
+    assert.match(css, /--sh-image-filter: sepia\(0\.22\) saturate\(1\.12\);/)
+  })
+
+  it("leaves out a declaration that was not set, so the page keeps its own", () => {
+    const css = buildShellCss(readShellStyles(shellTheme())!)
+    assert.ok(!/--sh-h1:/.test(css))
+    assert.ok(!/line-height: var\(--sh-heading-leading\)/.test(css))
+    assert.ok(!/text-transform: var\(--sh-heading-case\)/.test(css))
+    assert.ok(!/font-size: var\(--sh-body-size\)/.test(css))
+  })
+
+  it("draws component overrides on their hooks", () => {
+    const css = buildShellCss(
+      readShellStyles(
+        shellTheme({
+          header: { background: "primary", text: "on_primary", height: "tall" },
+          footer: { background: "#2a1f2d", text: "#f4efe6", columns: 3 },
+          product_card: { variant: "bordered", title_size: "15px" },
+          collection_page: { columns: 4 },
+        })
+      )!
+    )
+    assert.match(css, /\[data-theme-section="nav"\] header[^{]*{ background-color: var\(--sh-primary\);/)
+    assert.match(css, /\[data-theme-section="footer"\] { background-color: #2a1f2d;/)
+    assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
+    assert.match(css, /\[data-sh-page="collection"\] \[data-testid="products-list"\] { grid-template-columns: repeat\(4/)
+    assert.match(css, /\[data-testid="product-title"\], body \.sh-card-title { font-size: 15px; }/)
+  })
+
+  it("draws a filled, an outline and an underlined button", () => {
+    const filled = buildShellCss(readShellStyles(shellTheme({ button_primary: { style: "filled", fill: "#5b3462", text: "#ffffff" } }))!)
+    assert.match(filled, /\.sh-btn-primary { background: #5b3462 !important; color: #ffffff !important;/)
+    const outline = buildShellCss(readShellStyles(shellTheme({ button_primary: { style: "outline" } }))!)
+    assert.match(outline, /\.sh-btn-primary { background: transparent !important; color: var\(--sh-primary\) !important; border: var\(--sh-border-width, 1\.5px\) solid var\(--sh-primary\)/)
+    const under = buildShellCss(readShellStyles(shellTheme({ button_primary: { style: "underline" } }))!)
+    assert.match(under, /text-decoration: underline/)
+  })
+
+  it("scopes everything to the frame it is given, and refuses an odd scope", () => {
+    const css = buildShellCss(readShellStyles(shellTheme({ header: { background: "#000000" } }))!, { scope: `[data-sh-brand="woven"]` })
+    for (const rule of css.split("\n")) {
+      const selectors = rule.startsWith("@media") ? rule.slice(rule.indexOf("{") + 1) : rule
+      assert.ok(selectors.trim().startsWith(`[data-sh-brand="woven"]`), rule)
+    }
+    const odd = buildShellCss(readShellStyles(shellTheme())!, { scope: "body} *{color:red" })
+    assert.ok(odd.startsWith("body {"))
+  })
+
+  it("uses a self-hosted font stack when given one", () => {
+    const css = buildShellCss(readShellStyles(shellTheme())!, {
+      fonts: { body: "'Fraunces', 'Fraunces Fallback', serif", heading: "Lora" },
+    })
+    assert.match(css, /--sh-font-body: 'Fraunces', 'Fraunces Fallback', serif;/)
+    assert.match(css, /--sh-font-heading: 'Lora', /)
+  })
+})

@@ -22,6 +22,7 @@ const StoreTemplate = ({
     <div
       className="flex flex-col small:flex-row small:items-start py-6 content-container"
       data-testid="category-container"
+      data-sh-page="store"
     >
       <RefinementList sortBy={sort} />
       <div className="w-full">

@@ -7,14 +7,16 @@ import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 type ItemsTemplateProps = {
   cart?: HttpTypes.StoreCart
+  /** The shell drawing's `cart.heading` (jyt#3033); today's "Cart" otherwise. */
+  heading?: string | null
 }
 
-const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
+const ItemsTemplate = ({ cart, heading }: ItemsTemplateProps) => {
   const items = cart?.items
   return (
     <div>
       <div className="pb-3 flex items-center">
-        <Heading className="text-[2rem] leading-[2.75rem]">Cart</Heading>
+        <Heading className="text-[2rem] leading-[2.75rem]">{heading || "Cart"}</Heading>
       </div>
       <Table>
         <Table.Header className="border-t-0">

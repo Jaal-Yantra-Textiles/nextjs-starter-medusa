@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+import { SHELL_GALLERY_PATH, shellGalleryAllowed } from "@modules/shell/gallery/allowed"
 
 import {
   buyerCountry,
@@ -275,6 +276,12 @@ async function getCountryCode(
  * Middleware to handle region selection and (multi-tenant) Host resolution.
  */
 export async function proxy(request: NextRequest) {
+  // The shell component gallery (jyt#3033) is a preview-only page with sample
+  // content: on a preview build it needs no store, so it skips tenant lookup.
+  // In production shellGalleryAllowed() is false and nothing changes here.
+  if (shellGalleryAllowed() && SHELL_GALLERY_PATH.test(request.nextUrl.pathname)) {
+    return NextResponse.next()
+  }
   // Self-hosted origin (#2636): pages are served only through our Vercel
   // router. A direct hit on the origin's own address could name any tenant
   // in `x-forwarded-host`, so it gets a plain refusal instead of a store.

@@ -58,6 +58,7 @@ export default async function CategoryTemplate({
     <div
       className="flex flex-col small:flex-row small:items-start py-6 content-container"
       data-testid="category-container"
+      data-sh-page="category"
     >
       <script
         type="application/ld+json"
