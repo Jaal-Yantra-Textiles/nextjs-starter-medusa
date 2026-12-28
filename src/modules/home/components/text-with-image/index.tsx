@@ -22,7 +22,7 @@ export default function TextWithImage({
   if (!title && !description && !imageUrl && !isThemeEditor) return null
 
   const imageBlock = (
-    <div className="relative aspect-[4/3] small:aspect-auto small:h-full min-h-[300px] rounded-lg overflow-hidden">
+    <div className="sh-image-frame relative w-full min-w-0 h-[300px] small:h-full small:min-h-[300px] rounded-lg overflow-hidden">
       {imageUrl ? (
         <img
           src={imageUrl}
@@ -53,7 +53,7 @@ export default function TextWithImage({
         <div>
           <LocalizedClientLink
             href={ctaLink}
-            className="inline-block px-6 py-3 bg-theme-primary text-white rounded-md hover:opacity-90 transition-opacity font-medium"
+            className="sh-btn inline-block px-6 py-3 bg-theme-primary text-white rounded-md hover:opacity-90 transition-opacity font-medium"
           >
             {ctaText}
           </LocalizedClientLink>

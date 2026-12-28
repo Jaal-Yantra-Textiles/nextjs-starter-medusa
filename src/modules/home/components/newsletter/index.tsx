@@ -85,7 +85,7 @@ function NewsletterForm({
       />
       <button
         type="submit"
-        className="px-6 py-3 bg-theme-primary text-white rounded-md font-medium hover:opacity-90 transition-opacity text-sm"
+        className="sh-btn px-6 py-3 bg-theme-primary text-white rounded-md font-medium hover:opacity-90 transition-opacity text-sm"
       >
         {buttonText}
       </button>

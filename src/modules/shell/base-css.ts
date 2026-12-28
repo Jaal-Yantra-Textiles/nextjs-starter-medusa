@@ -11,10 +11,22 @@ export const SHELL_BASE_CSS = `
 .shell-placed .content-container, .shell-placed > section { padding-left: 0; padding-right: 0; max-width: none; }
 .shell-label, .sh-label { font-size: 12px; letter-spacing: 0.04em; text-transform: var(--sh-label-case, uppercase); }
 
+/* no home element may make the page wider than the screen */
+[data-shell-type] { max-width: 100%; overflow-x: clip; overflow-wrap: break-word; }
+/* a grid cell may shrink below its longest word, so that word wraps instead of pushing the row wide */
+[data-shell-type] .grid > * { min-width: 0; }
+[data-shell-type] img, [data-shell-type] video { max-width: 100%; }
+
+/* the shop's name when there is no logo picture: a readable size in a bar, a
+   wordmark under the editorial header (logo.size moves both, styles/css.ts) */
+a.sh-logo { font-size: var(--sh-logo-text, 1.375rem); line-height: 1; }
+a.shell-ed-logo { font-size: var(--sh-logo-wordmark, clamp(1.875rem, 1.2rem + 3vw, 3.5rem)); line-height: 1; white-space: nowrap; font-family: var(--sh-font-heading, inherit); letter-spacing: -0.01em; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+
 /* sticky header that shrinks once the page scrolls */
 [data-sh-shrink="true"] header, header[data-sh-shrink="true"] { transition: min-height 260ms cubic-bezier(.2,.7,.2,1), height 260ms cubic-bezier(.2,.7,.2,1), box-shadow 260ms ease, background-color 260ms ease; }
 [data-sh-shrink="true"][data-sh-scrolled="true"] header, header[data-sh-shrink="true"][data-sh-scrolled="true"] { min-height: 48px !important; height: 48px !important; }
 [data-sh-shrink="true"][data-sh-scrolled="true"] .sh-logo img, [data-sh-shrink="true"][data-sh-scrolled="true"] [data-testid="nav-store-link"] img { max-height: 26px !important; transition: max-height 260ms ease; }
+[data-sh-shrink="true"][data-sh-scrolled="true"] [data-testid="nav-store-link"], [data-sh-shrink="true"][data-sh-scrolled="true"] .sh-logo { font-size: min(var(--sh-logo-text, 1.25rem), 1.375rem) !important; transition: font-size 260ms ease; }
 [data-sh-transparent="true"]:not([data-sh-scrolled="true"]) header { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 
 /* mega menu panel */

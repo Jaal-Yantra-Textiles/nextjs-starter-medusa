@@ -45,7 +45,7 @@ export default function Lookbook({
                   ? "medium:col-span-2"
                   : ""
             const tile = (
-              <div className="group relative w-full h-full rounded-lg overflow-hidden bg-ui-bg-subtle">
+              <div className="sh-image-frame group relative w-full h-full rounded-lg overflow-hidden bg-ui-bg-subtle">
                 {s.image_url ? (
                   <img
                     src={s.image_url}

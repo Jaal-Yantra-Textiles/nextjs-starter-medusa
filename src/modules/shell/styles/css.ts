@@ -188,6 +188,8 @@ export function buildShellCss(styles: ShellStyles, options: BuildOptions = {}): 
   add("--sh-body-leading", word(LEADING_BODY, get("type", "body_line_height")))
   add("--sh-body-tracking", word(TRACKING, get("type", "body_letter_spacing")))
   const H_RANGE: Record<string, [number, number]> = { 1: [20, 160], 2: [18, 120], 3: [16, 80], 4: [14, 60], 5: [12, 40], 6: [12, 32] }
+  /** Largest share of the screen width a heading of each level may take, in vw. */
+  const PHONE_CAP: Record<string, number> = { 1: 11, 2: 9, 3: 7, 4: 6, 5: 5.5, 6: 5 }
   for (const level of ["1", "2", "3", "4", "5", "6"]) {
     const [lo, hi] = H_RANGE[level]
     add(`--sh-h${level}`, length(get("type", `h${level}_size`), lo, hi))
@@ -244,9 +246,18 @@ export function buildShellCss(styles: ShellStyles, options: BuildOptions = {}): 
   for (const level of ["1", "2", "3", "4", "5", "6"]) {
     if (length(get("type", `h${level}_size`), 0, 999)) {
       // `.sh-display` headings (the shell heroes) keep their own display size.
-      rules.push(`${S(`h${level}:not(.sh-display), h${level}[class]:not(.sh-display)`)} { font-size: var(--sh-h${level}); }`)
+      // A size picked on a computer must not run off a phone: it is capped by
+      // the screen width (never below the range's own floor).
+      rules.push(
+        `${S(`h${level}:not(.sh-display), h${level}[class]:not(.sh-display)`)} { font-size: min(var(--sh-h${level}), max(${PHONE_CAP[level]}vw, ${H_RANGE[level][0]}px)); overflow-wrap: break-word; }`
+      )
     }
   }
+  // The classic hero's second line is an <h2>, but it reads as a sentence: it
+  // takes the body font and its own size, not the heading font and h2 size.
+  rules.push(
+    `${S(`h2[data-sh-el="hero-subtitle"][class]`)} { font-family: var(--sh-font-body); font-size: clamp(1rem, 0.85rem + 0.9vw, 1.5rem); line-height: 1.45; letter-spacing: normal; text-transform: none; }`
+  )
   if (word(CASE, get("type", "label_case"))) {
     rules.push(`${S(`nav a, label, [data-sh-part~="badge"], .sh-label, [data-theme-section="footer"] a`)} { text-transform: var(--sh-label-case); }`)
   }
@@ -264,6 +275,9 @@ export function buildShellCss(styles: ShellStyles, options: BuildOptions = {}): 
   if (length(get("shape", "radius_image"), 0, 64)) {
     rules.push(`${S(`[data-testid="product-wrapper"] img, .sh-image, [data-sh-part~="product_gallery"] img`)} { border-radius: var(--sh-radius-image); }`)
     rules.push(`${S(`[data-testid="product-wrapper"] > :first-child, .sh-image-frame`)} { border-radius: var(--sh-radius-image); overflow: hidden; }`)
+  }
+  if (length(get("shape", "radius_card"), 0, 64)) {
+    rules.push(`${S(`.sh-card-frame`)} { border-radius: var(--sh-radius-card); }`)
   }
   if (length(get("shape", "radius_input"), 0, 999)) {
     rules.push(`${S("input:not([type=checkbox]):not([type=radio]), select, textarea")} { border-radius: var(--sh-radius-input); }`)
@@ -428,6 +442,22 @@ function componentRules(scope: string, v: Record<string, Record<string, unknown>
   const LOGO_H: Record<string, string> = { small: "24px", medium: "34px", large: "48px" }
   const logoH = length(logo.max_height, 16, 160) ?? word(LOGO_H, logo.size)
   if (logoH) out.push(`${S(`[data-testid="nav-store-link"] img, .sh-logo img`)} { height: auto; max-height: ${logoH}; width: auto; }`)
+  // A shop with no logo picture shows its name: the same setting sizes the name.
+  // `--sh-logo-text` is the name in a bar; `--sh-logo-wordmark` is the name set
+  // apart under the editorial header, which is a wordmark and so much larger.
+  const LOGO_TEXT: Record<string, string> = { small: "1.125rem", medium: "1.5rem", large: "2rem" }
+  const LOGO_WORDMARK: Record<string, string> = {
+    small: "clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem)",
+    medium: "clamp(1.875rem, 1.2rem + 3vw, 3.5rem)",
+    large: "clamp(2.25rem, 1.2rem + 4.6vw, 5rem)",
+  }
+  const logoTextSize = word(LOGO_TEXT, logo.size)
+  if (logoTextSize)
+    out.push(
+      `${S(`[data-testid="nav-store-link"], .sh-logo`)} { --sh-logo-text: ${logoTextSize}; --sh-logo-wordmark: ${word(LOGO_WORDMARK, logo.size)}; }`,
+      // the classic bar's name (the shell headers read the variable themselves)
+      `${S(`[data-theme-section="nav"] [data-testid="nav-store-link"]:not(.sh-logo):not(.shell-ed-logo)`)} { font-size: ${logoTextSize}; line-height: 1; white-space: nowrap; }`
+    )
   const logoText = color(logo.text)
   const logoFont = word(FONT, logo.font)
   const logoCase = word(CASE, logo.case)
@@ -461,8 +491,18 @@ function componentRules(scope: string, v: Record<string, Record<string, unknown>
   const footer = v.footer || {}
   const fLink = color(footer.link_color)
   if (fLink) out.push(`${S(`[data-theme-section="footer"] a`)} { color: ${fLink}; }`)
-  if (footer.divider === false) out.push(`${S(`[data-theme-section="footer"]`)} { border-top-width: 0 !important; }`)
-  if (footer.divider === true) out.push(`${S(`[data-theme-section="footer"]`)} { border-top: var(--sh-border-width, 1px) solid var(--sh-border); }`)
+  // The small print (copyright line, column lists) is drawn in the "muted"
+  // colour. On a footer with its own text colour and no muted one, that muted
+  // colour is the PAGE's, which can vanish on a coloured footer: follow the
+  // footer's text instead.
+  const fText = color(footer.text)
+  const fMuted = color(footer.muted_text)
+  if (fText && !fMuted)
+    out.push(`${S(`[data-theme-section="footer"]`)} { --fg-subtle: color-mix(in srgb, ${fText} 86%, transparent); --fg-muted: color-mix(in srgb, ${fText} 78%, transparent); }`)
+  // A field in the footer has its own (light) fill: its hint text keeps the
+  // page's muted colour, not the footer's (white hint on a white field).
+  if (fText || fMuted)
+    out.push(`${S(`[data-theme-section="footer"] input, [data-theme-section="footer"] select, [data-theme-section="footer"] textarea`)} { --fg-subtle: var(--sh-text-muted); --fg-muted: var(--sh-text-muted); }`)
   const fCols = Number.isInteger(footer.columns) && (footer.columns as number) >= 1 && (footer.columns as number) <= 4 ? footer.columns : null
   if (fCols) out.push(`${S(`.sh-footer-columns`)} { grid-template-columns: repeat(${fCols}, minmax(0, 1fr)); }`)
 

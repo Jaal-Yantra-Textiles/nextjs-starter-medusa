@@ -42,7 +42,7 @@ export default function HomeCategories({
           <LocalizedClientLink
             key={cat.id}
             href={`/categories/${cat.handle}`}
-            className="group relative flex items-end p-6 h-40 rounded-lg bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover transition-colors border border-ui-border-base"
+            className="sh-card-frame group relative flex items-end p-6 h-40 rounded-lg bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover transition-colors border border-ui-border-base"
           >
             <div>
               <Text className="font-medium text-ui-fg-base group-hover:text-ui-fg-interactive transition-colors">

@@ -57,7 +57,7 @@ export default function Testimonials({
           {displayItems.map((item, i) => (
             <div
               key={i}
-              className="bg-white rounded-lg p-6 small:p-8 border border-ui-border-base"
+              className="sh-card-frame bg-white rounded-lg p-6 small:p-8 border border-ui-border-base"
             >
               <svg
                 className="w-8 h-8 text-theme-primary/30 mb-4"
