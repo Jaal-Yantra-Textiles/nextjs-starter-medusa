@@ -9,6 +9,7 @@ import QuoteHowItWorks from "../components/quote-how-it-works"
 import QuoteLines from "../components/quote-lines"
 import QuotePartiesBlock from "../components/quote-parties"
 import QuoteMakerSection from "../components/quote-producer"
+import QuotePriceAsk from "../components/quote-price-ask"
 import QuoteRetailSection from "../components/quote-retail"
 import QuoteSummary from "../components/quote-summary"
 
@@ -190,6 +191,7 @@ const QuoteTemplate = ({
               className="mt-10 lg:mt-0"
             />
           ) : null}
+          <QuotePriceAsk token={token} shopName={parties?.seller?.legal_name ?? producer?.name ?? null} />
         </aside>
       </div>
 

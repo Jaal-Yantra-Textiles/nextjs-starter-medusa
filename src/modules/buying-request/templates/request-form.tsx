@@ -4,7 +4,7 @@ import { Button, Heading, Text } from "@medusajs/ui"
 import type { HttpTypes } from "@medusajs/types"
 import { useEffect, useRef, useState } from "react"
 
-import { sendBuyingRequest, type RequestDeposit } from "@lib/data/buying-requests"
+import { getRequestDeposit, sendBuyingRequest, type RequestDeposit } from "@lib/data/buying-requests"
 import { REQUEST_DRAFT as DRAFT, rememberSent, sentRequests, useRequestList } from "@lib/hooks/use-request-list"
 import { convertToLocale } from "@lib/util/money"
 import { toSend, wholeQuantity, type RequestLine } from "@lib/util/request-list"
@@ -12,6 +12,7 @@ import FileDrop, { type ShownFile } from "@modules/common/components/file-drop"
 import Input from "@modules/common/components/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import NativeSelect from "@modules/common/components/native-select"
+import PriceAskFields, { askFrom, EMPTY_ASK, onlyJyt, type AskFields } from "@modules/common/components/price-ask-fields"
 
 /**
  * The buying request page (#2984): the list, what they want in their own
@@ -40,7 +41,7 @@ const box = "w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 
 
 export default function RequestForm({
   shopName,
-  deposit,
+  deposit: firstDeposit,
   countries,
   countryCode,
 }: {
@@ -52,6 +53,10 @@ export default function RequestForm({
   const { list, setList } = useRequestList()
   const [ready, setReady] = useState(false)
   const [draft, setDraft] = useState<Draft>({ ...EMPTY, country_code: countryCode })
+  /** Not kept in the tab with the rest: a price is nobody's to find later. */
+  const [mind, setMind] = useState<AskFields>(EMPTY_ASK)
+  const { deposit, checking, settle } = useDeposit(firstDeposit, list, countryCode, ready)
+  const [changed, setChanged] = useState(false)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState<string | null>(null)
@@ -89,6 +94,9 @@ export default function RequestForm({
 
   const amount = deposit ? convertToLocale({ amount: deposit.amount, currency_code: deposit.currency_code }) : ""
   const busy = !!step
+  /** One line on how the amount was reached. */
+  const how = deposit ? howReached(deposit, list.length > 0) : ""
+  const badPrice = !!mind.amount.trim() && !askFrom(mind)
   const nothing = !list.length && !draft.message.trim()
 
   /** Photos one by one. Answers with what did not go. */
@@ -126,8 +134,9 @@ export default function RequestForm({
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (busy || !deposit) return
+    if (busy || checking || !deposit) return
     setError(null)
+    setChanged(false)
     if (halfSent) return photosThenPay(halfSent)
     setStep("Saving your request…")
     const clean = (v: string) => v.trim() || null
@@ -151,7 +160,16 @@ export default function RequestForm({
       wants_jyt_help: draft.wants_jyt_help,
       // An earlier try that was never paid: its payment link stops working.
       replaces: sentRequests().at(-1)?.token ?? null,
+      shown_deposit: deposit.amount,
+      price_in_mind: askFrom(mind),
     }).catch(() => null)
+    if (res && res.changed !== undefined) {
+      // Never another amount without a second yes: show it, and stop here.
+      settle(res.changed)
+      setChanged(true)
+      setStep(null)
+      return
+    }
     if (!res || res.error !== null || !res.request.pay_url) {
       setError(res?.error ?? "Could not send your request. Please try again.")
       setStep(null)
@@ -232,6 +250,9 @@ export default function RequestForm({
             placeholder="Colours, sizes, when you need them, anything we should know"
             data-testid="request-message"
           />
+          <Text className="text-small-regular text-ui-fg-subtle">
+            {shopName} reads this. A price you have in mind goes in the box below, which only JYT sees.
+          </Text>
           <FileDrop
             files={photos}
             disabled={busy || !!halfSent}
@@ -246,6 +267,14 @@ export default function RequestForm({
             testId="request-photo"
           />
         </section>
+
+        {deposit && (
+          <section className="flex flex-col gap-y-3" data-testid="price-in-mind">
+            <Heading level="h2">Price you have in mind (optional)</Heading>
+            <Text className="text-small-regular text-ui-fg-subtle">{onlyJyt(shopName)}</Text>
+            <PriceAskFields value={mind} onChange={setMind} currency={deposit.currency_code} note={!!mind.amount} />
+          </section>
+        )}
 
         <section className="flex flex-col gap-y-4">
           <Heading level="h2">You</Heading>
@@ -278,13 +307,28 @@ export default function RequestForm({
       </fieldset>
 
       <aside className="flex flex-col gap-y-4 self-start rounded-md border border-ui-border-base p-5 small:sticky small:top-24">
-        <Heading level="h2">{deposit ? `${amount} refundable deposit` : "Deposit"}</Heading>
+        <div aria-live="polite">
+          <Heading level="h2" className={checking ? "animate-pulse text-ui-fg-muted" : ""} data-testid="deposit-amount">
+            {deposit ? `${amount} refundable deposit` : "Deposit"}
+          </Heading>
+          {how && (
+            <Text className="text-small-regular text-ui-fg-subtle" data-testid="deposit-how">
+              {how}
+            </Text>
+          )}
+        </div>
+        {changed && deposit && (
+          <Text role="alert" className="rounded-md bg-ui-bg-subtle p-3 text-small-regular" data-testid="deposit-changed">
+            The price changed while this page was open. The deposit is now {amount}. Nothing was charged. Press the button again if that is fine.
+          </Text>
+        )}
         {deposit ? (
           <ul className="flex list-disc flex-col gap-y-2 pl-4 text-small-regular text-ui-fg-subtle" data-testid="deposit-terms">
             <li>We ask for it so that {shopName} knows each request is from a real buyer.</li>
             <li>If you buy, it comes off your order.</li>
             <li>If {shopName} can&apos;t take your request, you get it back.</li>
             <li>If nobody sends you a price within {deposit.refund_days} days, it goes back to you by itself.</li>
+            <li>If you get a price and do not buy, it goes back when that quote runs out.</li>
           </ul>
         ) : (
           <Text className="text-ui-fg-subtle">
@@ -315,7 +359,7 @@ export default function RequestForm({
             </Text>
           )}
         </div>
-        <Button type="submit" className="h-11 w-full" disabled={!deposit || busy || nothing} isLoading={busy} data-testid="request-send">
+        <Button type="submit" className="h-11 w-full" disabled={!deposit || busy || checking || nothing || badPrice} isLoading={busy} data-testid="request-send">
           {halfSent ? "Try the photos again" : `Pay ${amount} and send`}
         </Button>
         {halfSent && !busy && (
@@ -329,6 +373,40 @@ export default function RequestForm({
       </aside>
     </form>
   )
+}
+
+const howReached = (d: RequestDeposit, pieces: boolean): string => {
+  const money = (amount: number) => convertToLocale({ amount, currency_code: d.currency_code })
+  if (d.basis === "percent") return `${d.percent}% of the listed price`
+  if (d.basis === "maximum") return `${d.percent}% of the listed price, but never more than ${money(d.max_amount)}`
+  if (d.basis === "minimum") return `${d.percent}% of the listed price, but at least ${money(d.min_amount)}`
+  return pieces ? "The smallest deposit, because these pieces have no listed price" : "The smallest deposit, because you picked no pieces"
+}
+
+/**
+ * The deposit for the list as it is now. JYT works it out; the page only shows
+ * it. `checking` while the shown amount may be old, so it cannot be paid then.
+ */
+function useDeposit(first: RequestDeposit | null, list: RequestLine[], country: string, ready: boolean) {
+  const [deposit, setDeposit] = useState(first)
+  const priced = JSON.stringify(toSend(list).map((l) => ({ ...l, note: null })))
+  const [known, setKnown] = useState<string | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    let old = false
+    const timer = setTimeout(async () => {
+      const now = await getRequestDeposit(JSON.parse(priced), country).catch(() => ({ ok: false as const }))
+      if (old) return
+      // A list JYT refuses keeps the last amount; sending says what is wrong.
+      if (now.ok) setDeposit(now.deposit)
+      setKnown(priced)
+    }, 400)
+    return () => {
+      old = true
+      clearTimeout(timer)
+    }
+  }, [priced, country, ready])
+  return { deposit, checking: known !== priced, settle: setDeposit }
 }
 
 /** Lets the box be empty while typing; what is kept is always a whole number. */

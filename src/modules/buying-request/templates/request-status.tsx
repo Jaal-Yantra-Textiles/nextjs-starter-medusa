@@ -111,7 +111,9 @@ export default function RequestStatus({ id }: { id: string }) {
         ? `Your ${amount} deposit is on its way back to you.`
         : deposit.status === "credited"
           ? `Your ${amount} deposit came off your order.`
-          : `Your ${amount} deposit is paid. It comes off your order, or goes back to you by itself on ${due} if nobody has sent you a price.`
+          : deposit.quoted
+            ? `Your ${amount} deposit is paid. It comes off your order. If you do not buy, it goes back to you by itself on ${due}, after the quote runs out.`
+            : `Your ${amount} deposit is paid. It comes off your order, or goes back to you by itself on ${due} if nobody has sent you a price.`
   const over = deposit.status === "refunded" || deposit.status === "refunding"
 
   return (
@@ -121,6 +123,18 @@ export default function RequestStatus({ id }: { id: string }) {
         {line}
       </Text>
       <Pieces request={request} />
+      {request.price_ask && (
+        <Text className="text-small-regular text-ui-fg-subtle" data-testid="request-price-ask">
+          You had {convertToLocale({ amount: request.price_ask.amount, currency_code: request.price_ask.currency_code })}{" "}
+          {request.price_ask.basis === "piece" ? "a piece" : "in all"} in mind.{" "}
+          {request.price_ask.status === "declined"
+            ? "JYT cannot offer this price."
+            : request.price_ask.status === "revised"
+              ? "JYT sent you a new price by email."
+              : "Only JYT sees this."}
+          {request.price_ask.reply_note ? ` “${request.price_ask.reply_note}”` : ""}
+        </Text>
+      )}
       <LocalizedClientLink href="/store" className="underline">
         Back to the shop
       </LocalizedClientLink>
