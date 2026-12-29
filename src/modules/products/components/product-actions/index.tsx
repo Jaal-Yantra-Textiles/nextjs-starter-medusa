@@ -14,6 +14,7 @@ import PriceComingSoon from "../price-coming-soon"
 import RegionNotServedFallback from "../region-not-served-fallback"
 import MadeToOrderNotice from "../artisan-detail/made-to-order-notice"
 import { getArtisanDetail } from "../artisan-detail"
+import EnquireB2b from "../enquire-b2b"
 import MobileActions from "./mobile-actions"
 import SpecChoices from "../production-spec/spec-choices"
 import {
@@ -45,6 +46,8 @@ type ProductActionsProps = {
   // set by middleware, threaded in from ProductActionsWrapper. Drives the
   // CASE A vs CASE B choice when a product has no price.
   unservedCountry?: string
+  /** #2984 — the shop takes B2B buying requests (the partner's own switch). */
+  takesRequests?: boolean
 }
 
 const optionsAsKeymap = (
@@ -62,6 +65,7 @@ export default function ProductActions({
   spec = null,
   ctaText,
   unservedCountry,
+  takesRequests = false,
 }: ProductActionsProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -240,6 +244,7 @@ export default function ProductActions({
           // CASE B — region is served, price just isn't finalised yet.
           <PriceComingSoon />
         )}
+        {takesRequests && <EnquireB2b product={product} />}
       </div>
     )
   }
@@ -365,6 +370,14 @@ export default function ProductActions({
           >
             {specError}
           </Text>
+        )}
+        {takesRequests && (
+          <EnquireB2b
+            product={product}
+            variant={selectedVariant}
+            spec={spec}
+            choices={specChoices}
+          />
         )}
         <MobileActions
           product={product}
