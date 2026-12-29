@@ -14,6 +14,7 @@ import {
   type SaveBriefInput,
 } from "@lib/data/briefs"
 import FileDrop from "@modules/common/components/file-drop"
+import { AnswerValue, ChoiceOptions, ColoursField } from "./answer-fields"
 import { isLeftOut, money, onceLine, questionForStyles, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
@@ -85,7 +86,7 @@ function BriefPage({
   const [screen, setScreen] = useState<Screen>(() => firstScreen(initial, layout))
   const [answers, setAnswers] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
-      initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" ? [] : "")])
+      initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" || q.kind === "colours" ? [] : "")])
     )
   )
   // The product layout shows one style at a time, our pick (the first) unless
@@ -327,6 +328,7 @@ function BriefPage({
                 key={q.id}
                 q={q}
                 value={answers[q.key]}
+                quantity={answers.quantity}
                 disabled={!editable || pending}
                 onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
                 upload={{ token, countryCode, onUploaded }}
@@ -1034,11 +1036,7 @@ function Summary({
               <div key={q.id} className="contents">
                 <dt className="text-ui-fg-subtle">{q.label}</dt>
                 <dd className="text-ui-fg-base break-words">
-                  {q.kind === "file"
-                    ? (q.answer as BriefFile[]).map((f) => f.name).join(", ")
-                    : Array.isArray(q.answer)
-                      ? q.answer.join(", ")
-                      : String(q.answer)}
+                  <AnswerValue q={q} />
                 </dd>
               </div>
             ))}
@@ -1290,12 +1288,15 @@ function Nav({
 function QuestionField({
   q,
   value,
+  quantity,
   disabled,
   onChange,
   upload,
 }: {
   q: BriefQuestion
   value: unknown
+  /** Her quantity answer: the colours are counted against it. */
+  quantity: unknown
   disabled: boolean
   onChange: (v: unknown) => void
   upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
@@ -1303,13 +1304,15 @@ function QuestionField({
   if (q.kind === "file") {
     return <FileField q={q} files={(Array.isArray(value) ? value : []) as BriefFile[]} disabled={disabled} onChange={onChange} upload={upload} />
   }
+  if (q.kind === "colours") {
+    return <ColoursField q={q} value={value} quantity={quantity} disabled={disabled} onChange={onChange} />
+  }
   const id = `q-${q.key}`
   const input = "w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-2 text-base-regular disabled:opacity-70"
   const help = q.help ? <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text> : null
   const star = q.required ? <span className="text-ui-fg-error"> *</span> : null
 
   if (q.kind === "multi_choice" || q.kind === "choice") {
-    const current = q.kind === "multi_choice" ? (Array.isArray(value) ? (value as string[]) : []) : (value as string)
     return (
       <fieldset className="flex flex-col gap-1">
         <legend className="text-base-semi mb-1">
@@ -1317,30 +1320,7 @@ function QuestionField({
           {star}
         </legend>
         {help}
-        <div className="flex flex-wrap gap-2 mt-1">
-          {(q.options ?? []).map((opt) => {
-            const on = q.kind === "multi_choice" ? (current as string[]).includes(opt) : current === opt
-            return (
-              <button
-                key={opt}
-                type="button"
-                disabled={disabled}
-                aria-pressed={on}
-                onClick={() => {
-                  if (q.kind === "multi_choice") {
-                    const list = current as string[]
-                    onChange(on ? list.filter((x) => x !== opt) : [...list, opt])
-                  } else onChange(on ? "" : opt)
-                }}
-                className={`rounded-full border px-3 py-1 text-small-regular ${
-                  on ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base"
-                }`}
-              >
-                {opt}
-              </button>
-            )
-          })}
-        </div>
+        <ChoiceOptions q={q} value={value} disabled={disabled} onChange={onChange} />
       </fieldset>
     )
   }

@@ -5,6 +5,8 @@ import { Alert, Button, Heading, IconButton, Input, Label, Text } from "@medusaj
 import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
+import { answerText } from "@lib/util/brief-answers"
+import { ChoiceOptions } from "./answer-fields"
 import { chargeUnit, isLeftOut, money, onceLine, optionMakers, optionPhotos, questionForStyles, range, stepRange } from "./format"
 import { useLightbox } from "./lightbox"
 
@@ -107,9 +109,10 @@ export default function ProductLayout({
     sections.push({
       key: `q:${q.key}`,
       title: q.label + (q.required ? " *" : ""),
-      summary: answered(v) ? (q.kind === "boolean" ? (v === true ? "Yes" : "No") : String(v)) : null,
-      // A number is typed or stepped, so it closes on Done, not on each change.
-      autoAdvance: q.kind !== "number",
+      summary: answered(v) ? answerText(q.kind, v) : null,
+      // A number is typed or stepped, and a pick can take a note, so those
+      // close on Done, not on each change.
+      autoAdvance: q.kind !== "number" && !q.allow_custom,
       body: (
         <InlineQuestion
           q={q}
@@ -118,7 +121,7 @@ export default function ProductLayout({
           bare
           onChange={(nv) => {
             onAnswer(q, nv)
-            if (q.kind !== "number" && answered(nv)) advance(`q:${q.key}`)
+            if (q.kind !== "number" && !q.allow_custom && answered(nv)) advance(`q:${q.key}`)
           }}
         />
       ),
@@ -383,25 +386,7 @@ function InlineQuestion({
         {star}
       </legend>
       {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
-      <div className="flex flex-wrap gap-2 mt-1">
-        {(q.options ?? []).map((opt) => {
-          const on = value === opt
-          return (
-            <button
-              key={opt}
-              type="button"
-              disabled={disabled}
-              aria-pressed={on}
-              onClick={() => onChange(on ? "" : opt)}
-              className={`no-theme-radius min-h-[44px] rounded-full border px-4 text-small-regular ${
-                on ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base"
-              }`}
-            >
-              {opt}
-            </button>
-          )
-        })}
-      </div>
+      <ChoiceOptions q={q} value={value} disabled={disabled} onChange={onChange} />
     </fieldset>
   )
 }

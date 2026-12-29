@@ -96,6 +96,18 @@ jobs:
       - name: Store backend tests
         run: node --test src/lib/util/store-backend.test.ts
 
+  # What a buyer's request list, photos and brief answers turn into.
+  request-and-brief-helpers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Request, photo and brief answer tests
+        run: node --test src/lib/util/request-list.test.ts src/lib/util/photo.test.ts src/lib/util/brief-answers.test.ts
+
   # The shell drawing's style engine (jyt#3033): every value checked, nothing
   # leaks into a store's CSS; the font sheet only serves our own font files.
   shell-styles:

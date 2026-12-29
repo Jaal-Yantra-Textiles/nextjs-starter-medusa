@@ -147,8 +147,10 @@ export type BriefQuestion = {
   key: string
   label: string
   help: string | null
-  kind: "text" | "long_text" | "number" | "choice" | "multi_choice" | "date" | "boolean" | "link" | "file"
+  kind: "text" | "long_text" | "number" | "choice" | "multi_choice" | "colours" | "date" | "boolean" | "link" | "file"
   options: string[] | null
+  /** choice / multi_choice: a note per pick, and an "Other" of her own. */
+  allow_custom?: boolean
   required: boolean
   /** Only these styles ask it; null = every style (#2608: a ready style asks only quantity). */
   option_ids?: string[] | null

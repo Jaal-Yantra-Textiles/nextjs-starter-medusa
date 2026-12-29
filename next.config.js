@@ -11,6 +11,17 @@ const S3_HOSTNAME = process.env.MEDUSA_CLOUD_S3_HOSTNAME
 const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
 
 /**
+ * More hosts next/image may load photos from, for a new file address (an R2
+ * custom domain, say) without a code change: IMAGE_HOSTS="files.example.com,
+ * *.example.org". https only; read at BUILD time.
+ */
+const EXTRA_IMAGE_HOSTS = (process.env.IMAGE_HOSTS || "")
+  .split(",")
+  .map((h) => h.trim().toLowerCase())
+  // A bare "*" or "**" would let anyone run any image through our optimizer.
+  .filter((h) => /^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/.test(h))
+
+/**
  * The build root: this app, unless `next` itself is installed above it.
  *
  * Standalone (Vercel, the storefront repo's own CI) `next` lives in this
@@ -119,6 +130,7 @@ const nextConfig = {
             },
           ]
         : []),
+      ...EXTRA_IMAGE_HOSTS.map((hostname) => ({ protocol: "https", hostname })),
     ],
   },
   serverExternalPackages: [],
