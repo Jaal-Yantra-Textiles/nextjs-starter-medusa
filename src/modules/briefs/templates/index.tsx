@@ -13,6 +13,7 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
+import FileDrop from "@modules/common/components/file-drop"
 import { isLeftOut, money, onceLine, questionForStyles, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
@@ -1384,91 +1385,34 @@ function FileField({
   onChange: (v: unknown) => void
   upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
 }) {
-  const [busy, setBusy] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-
-  const send = async (list: FileList | null) => {
-    if (!list?.length) return
-    setErr(null)
-    for (const file of Array.from(list)) {
-      if (file.size > 10 * 1024 * 1024) {
-        setErr(`${file.name} is over 10 MB.`)
-        continue
-      }
-      setBusy(file.name)
-      const fd = new FormData()
-      fd.append("file", file)
-      fd.append("question_key", q.key)
-      fd.append("country", upload.countryCode)
-      try {
-        const res = await fetch(`/api/briefs/${encodeURIComponent(upload.token)}/files`, { method: "POST", body: fd })
-        const json = await res.json()
-        if (!res.ok || !json.brief) setErr(json.message || `Could not upload ${file.name}.`)
-        else upload.onUploaded(json.brief as BriefView)
-      } catch {
-        setErr(`Could not upload ${file.name}.`)
-      }
+  const send = async (file: File): Promise<string | null> => {
+    const fd = new FormData()
+    fd.append("file", file)
+    fd.append("question_key", q.key)
+    fd.append("country", upload.countryCode)
+    try {
+      const res = await fetch(`/api/briefs/${encodeURIComponent(upload.token)}/files`, { method: "POST", body: fd })
+      const json: any = await res.json()
+      if (!res.ok || !json.brief) return json.message || `Could not upload ${file.name}.`
+      upload.onUploaded(json.brief as BriefView)
+      return null
+    } catch {
+      return `Could not upload ${file.name}.`
     }
-    setBusy(null)
   }
 
   return (
     <div className="flex flex-col gap-1" data-testid="brief-file-field">
       <span className="text-base-semi">{q.label}</span>
       {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
-      <label
-        className={`mt-1 flex flex-col items-center justify-center rounded-md border-2 border-dashed border-ui-border-strong px-4 py-6 text-center ${
-          disabled || busy ? "opacity-60" : "cursor-pointer hover:border-ui-border-interactive"
-        }`}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault()
-          if (!disabled && !busy) send(e.dataTransfer.files)
-        }}
-      >
-        <input
-          type="file"
-          className="hidden"
-          multiple
-          accept="image/*,application/pdf"
-          disabled={disabled || !!busy}
-          onChange={(e) => {
-            send(e.target.files)
-            e.target.value = ""
-          }}
-          data-testid="brief-file-input"
-        />
-        <Text className="text-ui-fg-base">{busy ? `Uploading ${busy}…` : "Drop files here or click to choose"}</Text>
-        <Text className="text-small-regular text-ui-fg-muted">Images or PDF, up to 10 MB each</Text>
-      </label>
-      {err && <Text className="text-small-regular text-ui-fg-error">{err}</Text>}
-      {files.length > 0 && (
-        <ul className="flex flex-wrap gap-2 mt-2" data-testid="brief-files">
-          {files.map((f) => (
-            <li key={f.url} className="flex items-center gap-2 rounded-md border border-ui-border-base p-2">
-              {f.type.startsWith("image/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={f.url} alt="" className="h-10 w-10 object-cover rounded" />
-              ) : (
-                <span className="h-10 w-10 flex items-center justify-center rounded bg-ui-bg-subtle text-small-semi">PDF</span>
-              )}
-              <a href={f.url} target="_blank" rel="noreferrer" className="text-small-regular underline max-w-[12rem] truncate">
-                {f.name}
-              </a>
-              {!disabled && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${f.name}`}
-                  className="text-ui-fg-muted hover:text-ui-fg-error px-1"
-                  onClick={() => onChange(files.filter((x) => x.url !== f.url))}
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <FileDrop
+        files={files}
+        disabled={disabled}
+        max={10}
+        onFile={send}
+        onRemove={(f) => onChange(files.filter((x) => x.url !== f.url))}
+        testId="brief-file"
+      />
     </div>
   )
 }

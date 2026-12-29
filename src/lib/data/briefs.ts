@@ -1,6 +1,6 @@
 "use server"
 
-import { sdk } from "@lib/config"
+import { jytFetch } from "@lib/util/jyt-main"
 
 /**
  * A quote brief (#2608): options, the workshops per step, live ESTIMATES and
@@ -189,7 +189,7 @@ export type BriefView = {
 /** `country` is the page's /<country>/ segment: it picks the estimate currency. */
 export const retrieveBrief = async (token: string, country: string): Promise<BriefView | null> => {
   try {
-    const { brief } = await sdk.client.fetch<{ brief: BriefView }>(
+    const { brief } = await jytFetch<{ brief: BriefView }>(
       `/store/b2b/briefs/${encodeURIComponent(token)}`,
       { method: "GET", query: { country }, cache: "no-store" }
     )
@@ -218,7 +218,7 @@ export const saveBrief = async (
   input: SaveBriefInput
 ): Promise<{ brief: BriefView | null; error: string | null }> => {
   try {
-    const { brief } = await sdk.client.fetch<{ brief: BriefView }>(
+    const { brief } = await jytFetch<{ brief: BriefView }>(
       `/store/b2b/briefs/${encodeURIComponent(token)}`,
       { method: "POST", body: input, query: { country }, cache: "no-store" }
     )
