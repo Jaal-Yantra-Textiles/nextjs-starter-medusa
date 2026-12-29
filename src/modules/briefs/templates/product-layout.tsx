@@ -6,6 +6,7 @@ import { useState } from "react"
 
 import type { BriefOption, BriefQuestion, BriefStep, BriefView } from "@lib/data/briefs"
 import { answerText } from "@lib/util/brief-answers"
+import { priceNote, type PriceNote } from "@lib/util/brief-price-note"
 import { ChoiceOptions } from "./answer-fields"
 import { chargeUnit, isLeftOut, money, onceLine, optionMakers, optionPhotos, questionForStyles, range, stepRange } from "./format"
 import { useLightbox } from "./lightbox"
@@ -223,7 +224,7 @@ export default function ProductLayout({
             })}
           </div>
 
-          <EstimateCard option={selected} disclaimer={brief.estimate_disclaimer} fxLine={fxLine} />
+          <EstimateCard note={priceNote(brief)} option={selected} disclaimer={brief.estimate_disclaimer} fxLine={fxLine} />
 
           <Button size="large" className="w-full" onClick={onNext} isLoading={pending} disabled={!editable} data-testid="brief-next">
             Next: your details
@@ -429,7 +430,7 @@ function SwitchRow({
   )
 }
 
-function EstimateCard({ option, disclaimer, fxLine }: { option: BriefOption; disclaimer: string; fxLine: string | null }) {
+function EstimateCard({ option, note, disclaimer, fxLine }: { option: BriefOption; note: PriceNote; disclaimer: string; fxLine: string | null }) {
   const e = option.estimate
   return (
     <div className="rounded-lg bg-ui-bg-subtle p-4" data-testid="option-estimate">
@@ -452,7 +453,7 @@ function EstimateCard({ option, disclaimer, fxLine }: { option: BriefOption; dis
         <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>
       )}
       {e.pending_steps.length > 0 && <Text className="text-ui-fg-subtle">Still to confirm: {e.pending_steps.join(", ")}</Text>}
-      <Text className="text-ui-fg-muted text-small-regular mt-1">{disclaimer} Freight and taxes not included.</Text>
+      <Text className="text-ui-fg-muted text-small-regular mt-1" data-testid="price-note">{disclaimer} {note.short}</Text>
       {fxLine && <Text className="text-ui-fg-muted text-small-regular">{fxLine}</Text>}
     </div>
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import { Button, Heading, Text } from "@medusajs/ui"
+import { priceNote, type PriceNote } from "@lib/util/brief-price-note"
 import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
@@ -243,12 +244,12 @@ function BriefPage({
                 onToggleStep={toggleStep}
                 onPickChoice={pickChoice}
               />
-              <PriceFaq option={shown} disclaimer={brief.estimate_disclaimer} />
+              <PriceFaq note={priceNote(brief)} option={shown} disclaimer={brief.estimate_disclaimer} />
               <StoryBox option={shown} link={{ token, countryCode }} />
             </div>
             {/* The totals stay in view while she adds or removes extras. */}
             <aside className="flex flex-col gap-4 lg:sticky lg:top-24" data-testid="making-summary">
-              <MakingSummary option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
+              <MakingSummary note={priceNote(brief)} option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
               {/* Her date against the making time, only once she has given one. */}
               {shown.timeline?.deadline && <TimelineBox option={shown} />}
               <NextSteps />
@@ -312,7 +313,7 @@ function BriefPage({
                 </ol>
                 <StoryBox option={o} link={{ token, countryCode }} />
                 <TimelineBox option={o} />
-                <EstimateBox option={o} compact fxLine={fxLine} />
+                <EstimateBox note={priceNote(brief)} option={o} compact fxLine={fxLine} />
               </>
             )}
           />
@@ -730,7 +731,7 @@ function TimelineBox({ option }: { option: BriefOption }) {
   )
 }
 
-function EstimateBox({ option, compact = false, fxLine = null }: { option: BriefOption; compact?: boolean; fxLine?: string | null }) {
+function EstimateBox({ option, note, compact = false, fxLine = null }: { option: BriefOption; note: PriceNote; compact?: boolean; fxLine?: string | null }) {
   const e = option.estimate
   return (
     <div className={`rounded-md bg-ui-bg-subtle p-4 ${compact ? "mt-4" : ""}`} data-testid="option-estimate">
@@ -753,7 +754,7 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
         <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>
       )}
       {e.pending_steps.length > 0 && <Text className="text-ui-fg-subtle">Still to confirm: {e.pending_steps.join(", ")}</Text>}
-      <Text className="text-ui-fg-muted text-small-regular mt-1">Freight and taxes not included.</Text>
+      <Text className="text-ui-fg-muted text-small-regular mt-1" data-testid="price-note">{note.short}</Text>
       {fxLine && <Text className="text-ui-fg-muted text-small-regular">{fxLine}</Text>}
     </div>
   )
@@ -764,7 +765,7 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
  * her whole order (her quantity, saved or not yet), and how long the making
  * takes once samples are approved. Extras count only when added.
  */
-function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quantity: number | null; fxLine: string | null }) {
+function MakingSummary({ option, note, quantity, fxLine }: { option: BriefOption; note: PriceNote; quantity: number | null; fxLine: string | null }) {
   const e = option.estimate
   const counted = option.steps.filter((s) => !isLeftOut(s))
   const days = counted.map((s) => stepDays(s))
@@ -802,7 +803,7 @@ function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quan
         <Text className="text-small-semi">{knownDays != null ? `about ${knownDays} day${knownDays === 1 ? "" : "s"}` : "we'll confirm"}</Text>
       </div>
       <Text className="text-xsmall-regular text-ui-fg-muted">
-        Estimate, not a confirmed price. Freight and taxes not included; making time starts once you approve the sample.
+        Estimate, not a confirmed price. {note.clause}; making time starts once you approve the sample.
         {fxLine ? ` ${fxLine}` : ""}
       </Text>
     </div>
@@ -818,7 +819,7 @@ const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day:
  * share (yarn by weight at the rate we track), the base piece, and the hand
  * work on top (days at a day rate). Shares of the estimate, never added to it.
  */
-function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: string }) {
+function PriceFaq({ option, note, disclaimer }: { option: BriefOption; note: PriceNote; disclaimer: string }) {
   const e = option.estimate
   const counted = option.steps.filter((s) => !isLeftOut(s))
   const rows: { label: string; detail?: string; low: number; high: number; fibre?: boolean }[] = []
@@ -917,7 +918,7 @@ function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: str
           <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
         </summary>
         <Text className="mt-2 text-small-regular text-ui-fg-subtle">
-          {disclaimer} Freight and taxes are added when we confirm.
+          {disclaimer} {note.final}
         </Text>
       </details>
     </section>
@@ -1022,7 +1023,7 @@ function Summary({
           </ul>
           <StoryBox option={o} link={link} />
           <TimelineBox option={o} />
-          <EstimateBox option={o} compact fxLine={fxLine} />
+          <EstimateBox note={priceNote(brief)} option={o} compact fxLine={fxLine} />
         </>
         )}
       />

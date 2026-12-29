@@ -178,6 +178,8 @@ export type BriefView = {
   fx: BriefFx
   sample_quantity: number | null
   sample_days: number | null
+  /** The prices include delivery. Absent on an older backend. */
+  delivery_included?: boolean
   submitted_at: string | null
   expires_at: string | null
   estimate_disclaimer: string
