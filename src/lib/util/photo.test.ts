@@ -38,6 +38,12 @@ describe("a buyer's photo", () => {
     assert.equal((await copyPicked([gone]))[0].size, 0)
   })
 
+  it("takes an SVG drawing only where it is asked for", async () => {
+    const svg = file(50, "image/svg+xml", "logo.svg")
+    await assert.rejects(readyToSend(svg), PhotoProblem)
+    assert.equal(await readyToSend(svg, { svg: true }), svg)
+  })
+
   it("says in words why a file cannot go", async () => {
     await assert.rejects(readyToSend(file(0, "image/jpeg")), (e) => e instanceof PhotoProblem && /empty/.test(e.message))
     await assert.rejects(readyToSend(file(10, "text/plain", "a.txt")), /not a photo or a PDF/)

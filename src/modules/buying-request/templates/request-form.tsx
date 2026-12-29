@@ -5,7 +5,7 @@ import type { HttpTypes } from "@medusajs/types"
 import { useEffect, useRef, useState } from "react"
 
 import { sendBuyingRequest, type RequestDeposit } from "@lib/data/buying-requests"
-import { rememberSent, sentRequests, useRequestList } from "@lib/hooks/use-request-list"
+import { REQUEST_DRAFT as DRAFT, rememberSent, sentRequests, useRequestList } from "@lib/hooks/use-request-list"
 import { convertToLocale } from "@lib/util/money"
 import { toSend, wholeQuantity, type RequestLine } from "@lib/util/request-list"
 import FileDrop, { type ShownFile } from "@modules/common/components/file-drop"
@@ -33,7 +33,6 @@ const EMPTY = {
   wants_jyt_help: false,
 }
 type Draft = typeof EMPTY
-const DRAFT = "buying_request_draft"
 
 type Photo = ShownFile & { file: File; sent: boolean }
 

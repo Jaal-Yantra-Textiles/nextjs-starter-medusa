@@ -1409,6 +1409,7 @@ function FileField({
         files={files}
         disabled={disabled}
         max={10}
+        svg
         onFile={send}
         onRemove={(f) => onChange(files.filter((x) => x.url !== f.url))}
         testId="brief-file"

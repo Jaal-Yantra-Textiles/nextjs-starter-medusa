@@ -96,8 +96,10 @@ async function toJpeg(file: File): Promise<File> {
 }
 
 /** What to upload for a picked file. Throws `PhotoProblem` with words for the buyer. */
-export async function readyToSend(file: File): Promise<File> {
+export async function readyToSend(file: File, { svg = false } = {}): Promise<File> {
   if (!file.size) throw new PhotoProblem(`${file.name} came through empty. Please pick it again.`)
+  // A drawing for a brief: sent as it is.
+  if (svg && file.type === "image/svg+xml" && file.size <= MAX_UPLOAD_BYTES) return file
   const kind = fileKind(file)
   if (kind === "other") throw new PhotoProblem(`${file.name} is not a photo or a PDF.`)
   if (kind === "pdf") {

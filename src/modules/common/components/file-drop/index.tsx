@@ -16,6 +16,7 @@ export default function FileDrop({
   files,
   disabled,
   max = 10,
+  svg = false,
   onFile,
   onRemove,
   testId = "file-drop",
@@ -23,6 +24,8 @@ export default function FileDrop({
   files: ShownFile[]
   disabled?: boolean
   max?: number
+  /** Also take SVG drawings (a brief does). */
+  svg?: boolean
   onFile: (file: File) => Promise<string | null>
   onRemove: (file: ShownFile) => void
   testId?: string
@@ -44,7 +47,7 @@ export default function FileDrop({
     for (const file of picked.slice(0, room)) {
       setBusy(file.name)
       try {
-        const problem = await onFile(await readyToSend(file))
+        const problem = await onFile(await readyToSend(file, { svg }))
         if (problem) problems.push(problem)
       } catch (e) {
         problems.push(e instanceof PhotoProblem ? e.message : `Could not add ${file.name}. Please try again.`)

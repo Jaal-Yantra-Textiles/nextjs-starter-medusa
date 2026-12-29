@@ -10,6 +10,8 @@ import { RequestLine, readList } from "@lib/util/request-list"
  */
 const LIST = "buying_request_list"
 const SENT = "buying_request_sent"
+/** What was typed on the request page, for this tab only. */
+export const REQUEST_DRAFT = "buying_request_draft"
 const CHANGED = "buying-request-changed"
 
 const read = (key: string): string => {

@@ -4,7 +4,7 @@ import { Button, Heading, Text } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 
 import { getBuyingRequest, type BuyingRequestView } from "@lib/data/buying-requests"
-import { sentRequests, useRequestList } from "@lib/hooks/use-request-list"
+import { REQUEST_DRAFT, sentRequests, useRequestList } from "@lib/hooks/use-request-list"
 import { convertToLocale } from "@lib/util/money"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -33,6 +33,9 @@ export default function RequestStatus({ id }: { id: string }) {
         if (now.status === "sent") {
           // Sent: the next request starts empty.
           setList([])
+          try {
+            window.sessionStorage.removeItem(REQUEST_DRAFT)
+          } catch {}
           return
         }
         if (now.status === "replaced") return

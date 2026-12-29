@@ -9,10 +9,20 @@ import { MAX_LINES, addLine, wholeQuantity } from "@lib/util/request-list"
 import type { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-import { hasAnySpecChoice, type SpecChoiceState } from "../production-spec/spec-choices-util"
+import { hasAnySpecChoice, initialSpecChoices, type SpecChoiceState } from "../production-spec/spec-choices-util"
 
 const field =
   "w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-2 text-base-regular focus:outline-none focus:border-ui-border-interactive"
+
+/** An extra can be offered on some variants only; JYT refuses it on the others. */
+const offeredOn = (option: { variant_ids?: string[] | null }, variantId?: string) =>
+  !option.variant_ids?.length || (!!variantId && option.variant_ids.includes(variantId))
+
+/** Something picked by the buyer: an extra, or a required one moved off its default. */
+const madeChoice = (spec: StoreProductSpec, now: SpecChoiceState) => {
+  const start = initialSpecChoices(spec).options
+  return hasAnySpecChoice(spec, now) || Object.entries(now.options).some(([k, v]) => !!v && start[k] !== v)
+}
 
 /**
  * "Enquire for B2B" (#2984): puts this piece on the buyer's request list. It
@@ -42,9 +52,9 @@ export default function EnquireB2b({
   const chosen = variant ?? (variants.length === 1 ? variants[0] : variants.find((v) => v.id === pickedId))
   const full = list.length >= MAX_LINES
 
-  const custom = !!choices && hasAnySpecChoice(spec ?? null, choices)
+  const custom = !!choices && !!spec?.accepting_custom_orders && madeChoice(spec, choices)
   const picked = custom
-    ? (spec?.options ?? []).filter((o) => choices.options[o.key]).map((o) => ({ key: o.key, label: o.label, value: choices.options[o.key] }))
+    ? (spec.options ?? []).filter((o) => choices.options[o.key] && offeredOn(o, chosen?.id)).map((o) => ({ key: o.key, label: o.label, value: choices.options[o.key] }))
     : []
   const extras = [
     ...(custom && choices.color ? [{ label: "Colour", value: choices.color }] : []),
@@ -89,7 +99,7 @@ export default function EnquireB2b({
       ) : (
         <div className="flex flex-col gap-y-3 rounded-md border border-ui-border-base p-4">
           <Text size="small" className="text-ui-fg-subtle">
-            Buying for a business? Add this piece to a request and the maker sends you a price.
+            Buying for a business? Add this piece to a request and the shop sends you a price.
           </Text>
           {!variant && variants.length > 1 && (
             <label className="flex flex-col gap-y-1 text-small-regular">
@@ -135,10 +145,10 @@ export default function EnquireB2b({
           </label>
           {full && <Text size="small" className="text-ui-fg-error">Your request already has {MAX_LINES} pieces.</Text>}
           <div className="grid grid-cols-2 gap-x-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" className="w-full" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={add} disabled={!chosen || full || !(Number(quantity) >= 1)} data-testid="enquire-b2b-add">
+            <Button className="w-full" onClick={add} disabled={!chosen || full || !(Number(quantity) >= 1)} data-testid="enquire-b2b-add">
               Add to request
             </Button>
           </div>
