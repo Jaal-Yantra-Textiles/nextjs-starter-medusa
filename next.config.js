@@ -18,8 +18,9 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
 const EXTRA_IMAGE_HOSTS = (process.env.IMAGE_HOSTS || "")
   .split(",")
   .map((h) => h.trim().toLowerCase())
-  // A bare "*" or "**" would let anyone run any image through our optimizer.
-  .filter((h) => /^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/.test(h))
+  // No wildcards: on a shared CDN domain, anyone's images would run through
+  // our optimizer.
+  .filter((h) => /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(h))
 
 /**
  * The build root: this app, unless `next` itself is installed above it.
