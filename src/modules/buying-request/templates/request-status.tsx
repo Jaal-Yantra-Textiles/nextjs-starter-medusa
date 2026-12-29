@@ -123,7 +123,7 @@ export default function RequestStatus({ id }: { id: string }) {
         {line}
       </Text>
       <Pieces request={request} />
-      {request.price_ask && (
+      {request.price_ask && request.price_ask.status !== "replaced" && (
         <Text className="text-small-regular text-ui-fg-subtle" data-testid="request-price-ask">
           You had {convertToLocale({ amount: request.price_ask.amount, currency_code: request.price_ask.currency_code })}{" "}
           {request.price_ask.basis === "piece" ? "a piece" : "in all"} in mind.{" "}

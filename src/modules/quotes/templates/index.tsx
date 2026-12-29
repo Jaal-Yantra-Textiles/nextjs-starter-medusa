@@ -191,7 +191,8 @@ const QuoteTemplate = ({
               className="mt-10 lg:mt-0"
             />
           ) : null}
-          <QuotePriceAsk token={token} shopName={parties?.seller?.legal_name ?? producer?.name ?? null} />
+          {/* Not `parties.seller`: without tax details of their own that is JYT. */}
+          <QuotePriceAsk token={token} shopName={producer?.name ?? provenance?.maker_name ?? null} />
         </aside>
       </div>
 
