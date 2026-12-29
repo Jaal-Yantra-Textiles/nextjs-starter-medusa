@@ -55,8 +55,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Password reset helper tests
-        run: node --test src/lib/util/password-reset.test.ts
+      - name: Password reset and social sign-in helper tests
+        run: node --test src/lib/util/password-reset.test.ts src/lib/util/social-sign-in.test.ts
 
   # Pure helpers behind store credit at checkout and on the account page
   # (no framework: Node's own runner, as above).
