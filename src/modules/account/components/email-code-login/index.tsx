@@ -36,11 +36,18 @@ type Props = {
   initialEmail?: string | null
   /** Send the code to `initialEmail` at once and open on the code step. */
   autoSend?: boolean
+  /** Check the code another way (Google or Facebook sign-in). Default: sign in. */
+  verifyCode?: typeof verifySignInCode
 }
 
 type Step = "email" | "code"
 
-const EmailCodeLogin = ({ redirectTo, initialEmail, autoSend }: Props = {}) => {
+const EmailCodeLogin = ({
+  redirectTo,
+  initialEmail,
+  autoSend,
+  verifyCode = verifySignInCode,
+}: Props = {}) => {
   const router = useRouter()
   const pathname = usePathname()
   const [step, setStep] = React.useState<Step>("email")
@@ -89,7 +96,7 @@ const EmailCodeLogin = ({ redirectTo, initialEmail, autoSend }: Props = {}) => {
     setBusy(true)
     setError(null)
     try {
-      const res = await verifySignInCode(email, value)
+      const res = await verifyCode(email, value)
       if (!res.ok) {
         setError(describeOtpError(res.code, res.retry_after_seconds))
         if (needsNewCode(res.code)) setCode("")

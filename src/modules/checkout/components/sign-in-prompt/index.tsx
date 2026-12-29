@@ -1,4 +1,5 @@
 import { Button } from "@medusajs/ui"
+import SocialSignIn from "@modules/account/components/social-sign-in"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 const SignInPrompt = () => {
@@ -19,6 +20,7 @@ const SignInPrompt = () => {
           </LocalizedClientLink>
         </div>
       </div>
+      <SocialSignIn sideBySide />
       <div className="h-px bg-ui-border-base w-full" />
     </>
   )

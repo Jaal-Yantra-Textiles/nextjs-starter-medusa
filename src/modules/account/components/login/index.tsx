@@ -11,9 +11,11 @@ type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
   /** A path on this site to go to once signed in. Default: the account page. */
   redirectTo?: string | null
+  /** The Google and Facebook buttons, when this store has them. */
+  social?: React.ReactNode
 }
 
-const Login = ({ setCurrentView, redirectTo }: Props) => {
+const Login = ({ setCurrentView, redirectTo, social }: Props) => {
   const [message, formAction] = useActionState(login, null)
   // A code by email is the default: nothing to remember, and it works for a
   // first visit too. The password form stays for those who set one.
@@ -66,6 +68,7 @@ const Login = ({ setCurrentView, redirectTo }: Props) => {
           </LocalizedClientLink>
         </div>
       </form>
+      {social}
       <button
         type="button"
         onClick={() => setUsePassword((v) => !v)}

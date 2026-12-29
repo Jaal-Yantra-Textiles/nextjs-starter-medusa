@@ -1,8 +1,7 @@
 import { Metadata } from "next"
 
-
+import SocialSignIn from "@modules/account/components/social-sign-in"
 import LoginTemplate from "@modules/account/templates/login-template"
-
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -11,5 +10,5 @@ export const metadata: Metadata = {
 }
 
 export default function Login() {
-  return <LoginTemplate />
+  return <LoginTemplate social={<SocialSignIn className="mt-6" />} />
 }

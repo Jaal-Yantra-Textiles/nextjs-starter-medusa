@@ -1,3 +1,4 @@
+import SocialSignIn from "@modules/account/components/social-sign-in"
 import LoginTemplate from "@modules/account/templates/login-template"
 
 /**
@@ -8,5 +9,5 @@ import LoginTemplate from "@modules/account/templates/login-template"
  * visitor had no matching login view. Show the sign-in form there too.
  */
 export default function LoginDefault() {
-  return <LoginTemplate />
+  return <LoginTemplate social={<SocialSignIn className="mt-6" />} />
 }
