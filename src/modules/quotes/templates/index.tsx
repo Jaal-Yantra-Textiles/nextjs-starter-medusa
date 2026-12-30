@@ -67,7 +67,7 @@ const QuoteTemplate = ({
     acceptance?.deposit_amount !== undefined
       ? `Accepting turns the quote into an order and takes you to checkout. You pay ${
           acceptance.deposit_pct
-        }% now (${convertToLocale({
+        }%${acceptance.already_paid ? " of what is left" : ""} now (${convertToLocale({
           amount: acceptance.deposit_amount,
           currency_code: acceptance.currency_code,
         })}) and the balance before dispatch.`

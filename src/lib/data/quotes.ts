@@ -246,6 +246,8 @@ export type QuoteAcceptance = {
   currency_code: string
   /** What the cart will charge in total, tax included. */
   total_due: number | null
+  /** Paid with the buyer's request and taken off `total_due`. Absent on an older server. */
+  already_paid?: number
   deposit_pct: number
   deposit_amount: number | null
   balance_amount: number | null
