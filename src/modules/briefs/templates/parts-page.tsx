@@ -8,7 +8,7 @@ import { answerText, countColours, readColours, readyColours } from "@lib/util/b
 import { cornersIn, isAnswered, needsMaker, partHeading, sizeIn, type Corner } from "@lib/util/brief-order"
 import { money, questionForStyles } from "./format"
 import { useLightbox } from "./lightbox"
-import { byMaker, OrderTotal, PartLines, TO_CONFIRM } from "./order-tables"
+import { byMaker, OrderTotal, PartLines, TO_CONFIRM, TotalInBrief } from "./order-tables"
 import PartColours, { Stepper } from "./part-colours"
 import Placement from "./placement"
 import { QuestionField } from "./question-field"
@@ -17,7 +17,7 @@ import { useBriefAutosave } from "./use-brief-autosave"
 const card = "flex min-w-0 flex-col gap-6 rounded-lg border border-ui-border-base bg-ui-bg-base p-4 small:p-6"
 
 /** Typed answers are saved when she leaves the box, so half a link is never sent. */
-const TYPED = new Set(["text", "long_text", "number", "date", "link"])
+const TYPED = new Set(["text", "long_text", "number", "link"])
 
 const cornersOffered = (q: BriefQuestion): Corner[] => (q.options ?? []).flatMap(cornersIn).filter((c, i, a) => a.indexOf(c) === i)
 
@@ -212,7 +212,8 @@ export default function PartsPage({
   const generalSteps = steps(null)
 
   return (
-    <section className="flex flex-col gap-6" data-testid="parts-page">
+    /* `isolate`: the bar stays over the cards, never over an open calendar. */
+    <section className="isolate flex flex-col gap-6" data-testid="parts-page">
       {brief.intro && <Text className="max-w-3xl text-ui-fg-subtle">{brief.intro}</Text>}
       {brief.options.length > 1 && (
         <div className="flex flex-wrap gap-2" data-testid="parts-styles">
@@ -259,13 +260,8 @@ export default function PartsPage({
             </Heading>
             <OrderTotal brief={brief} option={option} headings={headings} notes={notes} stale={saving} />
             <div className="flex flex-col gap-3">
-              {brief.editable && (
-                <Button size="large" className="w-full" disabled={!!missing.length || locked} isLoading={sending} onClick={send} data-testid="parts-send">
-                  {brief.submitted_at ? "Send my changes" : "Send my choices"}
-                </Button>
-              )}
               {brief.editable && missing.length > 0 && (
-                <div data-testid="still-needed">
+                <div id="still-needed" className="scroll-mt-24" data-testid="still-needed">
                   <Text className="text-small-semi">Still needed</Text>
                   <ul className="list-disc pl-5 text-small-regular text-ui-fg-subtle">
                     {missing.map((m) => (
@@ -274,17 +270,36 @@ export default function PartsPage({
                   </ul>
                 </div>
               )}
-              <div role="alert">
-                {error && (
-                  <Text className="text-small-regular text-ui-fg-error" data-testid="parts-error">
-                    {error}
-                  </Text>
-                )}
-              </div>
               <Text className="text-small-regular text-ui-fg-muted">{brief.estimate_disclaimer}</Text>
               {fxLine && <Text className="text-small-regular text-ui-fg-muted">{fxLine}</Text>}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Always in sight while the cards are; it rests under them, above the footer. */}
+      <div className="sticky bottom-0 z-10 -mx-6 border-t border-ui-border-base bg-ui-bg-base px-6 py-3 shadow-elevation-card-rest small:mx-0 small:rounded-t-lg small:border-x small:px-6" data-testid="total-bar">
+        <div role="alert">
+          {error && (
+            <Text className="pb-2 text-small-regular text-ui-fg-error" data-testid="parts-error">
+              {error}
+            </Text>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <TotalInBrief brief={brief} option={option} stale={saving} />
+          {brief.editable && (
+            <div className="flex flex-1 items-center justify-end gap-4">
+              {missing.length > 0 && (
+                <a href="#still-needed" className="text-small-regular text-ui-fg-interactive" data-testid="bar-missing">
+                  {missing.length} still needed
+                </a>
+              )}
+              <Button size="large" disabled={!!missing.length || locked} isLoading={sending} onClick={send} data-testid="parts-send">
+                {brief.submitted_at ? "Send my changes" : "Send my choices"}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </section>

@@ -131,6 +131,22 @@ export function OrderTotal({
   )
 }
 
+/** The total in one short line, for the bar that stays in sight. */
+export function TotalInBrief({ brief, option, stale }: { brief: BriefView; option: BriefOption; stale?: boolean }) {
+  const order = option.order as BriefOrder
+  const tax = order.gst_rate != null ? `with ${order.gst_rate}% GST` : "before tax"
+  return (
+    <div className={`min-w-0 ${stale ? "animate-pulse" : ""}`} aria-live="polite">
+      <span className="block text-base-semi tabular-nums small:text-large-semi" data-testid="bar-total">
+        {totalText(order.total_low, order.total_high, order.complete, order.currency_code)}
+      </span>
+      <span className="block text-small-regular text-ui-fg-subtle">
+        {[`${order.quantity} pieces`, tax, brief.delivery_included ? "delivery included" : null].filter(Boolean).join(", ")}
+      </span>
+    </div>
+  )
+}
+
 export const partHeadings = (option: BriefOption): Record<string, string> =>
   Object.fromEntries((option.parts ?? []).map((p) => [p.id, partHeading(p.title, p.quantity)]))
 

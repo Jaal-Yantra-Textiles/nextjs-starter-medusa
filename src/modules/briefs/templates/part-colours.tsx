@@ -2,6 +2,7 @@
 
 import { Minus, Plus } from "@medusajs/icons"
 import { Button, IconButton, Input, Text } from "@medusajs/ui"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import type { BriefQuestion } from "@lib/data/briefs"
 import { countColours, MAX_COLOURS, NAME_MAX, presetColour, readColours, toHex, type BriefColour } from "@lib/util/brief-answers"
@@ -47,8 +48,32 @@ export function Stepper({
   )
 }
 
-/** The shade; with `onPick` it is also the colour picker. */
-function Swatch({ hex, label, disabled, onPick }: { hex: string | null; label: string; disabled?: boolean; onPick?: (hex: string) => void }) {
+/** The shade; with `onPick` it is also the colour picker, which `open` shows at once. */
+function Swatch({
+  hex,
+  label,
+  disabled,
+  open,
+  onPick,
+}: {
+  hex: string | null
+  label: string
+  disabled?: boolean
+  open?: boolean
+  onPick?: (hex: string) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  // Still inside her tap on "Add a colour", so the browser lets the picker open.
+  useLayoutEffect(() => {
+    if (!open) return
+    try {
+      input.current?.showPicker()
+    } catch {
+      // An older browser: the row's own "Pick a colour" opens it.
+    }
+    // Only when the row appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <span
       className={`no-theme-radius relative block shrink-0 overflow-hidden rounded-full border border-ui-border-strong focus-within:shadow-borders-interactive-with-active ${
@@ -63,6 +88,7 @@ function Swatch({ hex, label, disabled, onPick }: { hex: string | null; label: s
       )}
       {onPick && (
         <input
+          ref={input}
           type="color"
           aria-label={label}
           disabled={disabled}
@@ -72,6 +98,57 @@ function Swatch({ hex, label, disabled, onPick }: { hex: string | null; label: s
         />
       )}
     </span>
+  )
+}
+
+/** One colour of hers: the picker first; a name or code only if she wants one. */
+function OwnColour({ n, colour, open, disabled, onChange }: { n: number; colour: BriefColour; open: boolean; disabled: boolean; onChange: (patch: Partial<BriefColour>) => void }) {
+  const [typing, setTyping] = useState(false)
+  const shade = colour.hex ? toHex(colour.hex) : null
+  const picker = useRef<HTMLSpanElement>(null)
+  const showPicker = () => {
+    const input = picker.current?.querySelector("input")
+    try {
+      input?.showPicker()
+    } catch {
+      input?.click()
+    }
+  }
+  return (
+    <>
+      <span ref={picker} className="shrink-0">
+        <Swatch
+          hex={shade}
+          label={`Pick the shade of ${colour.name || colour.hex || `colour ${n}`}`}
+          disabled={disabled}
+          open={open}
+          onPick={(hex) => onChange({ hex })}
+        />
+      </span>
+      <span className="min-w-0 flex-1">
+        {shade || colour.name || typing ? (
+          <Input
+            size="base"
+            aria-label={`Name of colour ${n}`}
+            placeholder={shade ? "Name it, if you like" : "Name or code"}
+            disabled={disabled}
+            autoFocus={typing && !shade}
+            maxLength={NAME_MAX}
+            value={colour.name ?? ""}
+            onChange={(e) => onChange({ name: e.target.value || null })}
+          />
+        ) : (
+          <span className="flex flex-col items-start">
+            <button type="button" disabled={disabled} onClick={showPicker} className="min-h-[32px] text-left text-base-semi text-ui-fg-interactive" data-testid="pick-colour">
+              Pick a colour
+            </button>
+            <button type="button" disabled={disabled} onClick={() => setTyping(true)} className="min-h-[32px] text-left text-small-regular text-ui-fg-subtle underline" data-testid="type-colour">
+              or type a name or code
+            </button>
+          </span>
+        )}
+      </span>
+    </>
   )
 }
 
@@ -101,6 +178,8 @@ export default function PartColours({
   const set = (i: number, patch: Partial<BriefColour>) => onChange(colours.map((c, n) => (n === i ? { ...c, ...patch } : c)))
   const drop = (i: number) => onChange(colours.filter((_, n) => n !== i))
   const wide = Math.max(needed, count.given, 1)
+  /** The row she just added: its picker opens by itself. */
+  const added = useRef<number | null>(null)
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3" data-testid="part-colours">
@@ -131,26 +210,13 @@ export default function PartColours({
         const name = c.name || c.hex || `colour ${i + 1}`
         return (
           <div key={i} className="flex items-center gap-3" data-testid="part-colour-row">
-            <Swatch
-              hex={c.hex ? toHex(c.hex) : null}
-              label={`Pick the shade of ${name}`}
-              disabled={disabled}
-              onPick={listed ? undefined : (hex) => set(i, { hex })}
-            />
             {listed ? (
-              <span className="min-w-0 flex-1 break-words text-base-regular">{c.name ?? c.hex}</span>
+              <>
+                <Swatch hex={c.hex ? toHex(c.hex) : null} label="" />
+                <span className="min-w-0 flex-1 break-words text-base-regular">{c.name ?? c.hex}</span>
+              </>
             ) : (
-              <span className="min-w-0 flex-1">
-                <Input
-                  size="base"
-                  aria-label={`Name of colour ${i + 1}`}
-                  placeholder="Name or code"
-                  disabled={disabled}
-                  maxLength={NAME_MAX}
-                  value={c.name ?? ""}
-                  onChange={(e) => set(i, { name: e.target.value || null })}
-                />
-              </span>
+              <OwnColour n={i + 1} colour={c} open={added.current === i} disabled={disabled} onChange={(patch) => set(i, patch)} />
             )}
             {/* Down from one takes the colour off. */}
             <Stepper value={c.quantity} disabled={disabled} label={`Pieces in ${name}`} onChange={(n) => (n === 0 ? drop(i) : set(i, { quantity: n }))} />
@@ -175,9 +241,18 @@ export default function PartColours({
               </button>
             ))}
           {!q.only_listed && (
-            <Button type="button" variant="transparent" disabled={full} onClick={() => onChange([...colours, { hex: null, name: null, quantity: 1 }])} data-testid="own-colour">
+            <Button
+              type="button"
+              variant="transparent"
+              disabled={full}
+              onClick={() => {
+                added.current = colours.length
+                onChange([...colours, { hex: null, name: null, quantity: 1 }])
+              }}
+              data-testid="own-colour"
+            >
               <Plus />
-              {presets.length ? "Your own colour" : "Add a colour"}
+              {presets.length ? "Your own colour" : colours.length ? "Add another colour" : "Add a colour"}
             </Button>
           )}
         </div>
