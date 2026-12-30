@@ -4,6 +4,7 @@ import { useState, useEffect, useTransition, useMemo } from "react"
 import { setShippingMethod, updateCart, updateRegion } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
 import { convertToLocale } from "@lib/util/money"
+import { DELIVERY_INCLUDED, deliveryName, isQuoteCart } from "@lib/util/quote-cart"
 import { getDeliveryDays, isPickupShippingOption } from "@lib/util/fulfillment"
 import { useCartUpdate } from "@modules/checkout/context/cart-update-context"
 import { Loader, CursorDefault } from "@medusajs/icons"
@@ -58,6 +59,7 @@ export default function CheckoutShippingSection({
   layout = "cards",
 }: CheckoutShippingSectionProps) {
   const currentPath = usePathname()
+  const fromQuote = isQuoteCart(cart)
   const [isPending, startTransition] = useTransition()
   const { trackCartUpdate } = useCartUpdate()
 
@@ -256,7 +258,7 @@ export default function CheckoutShippingSection({
         <div className="flex flex-col">
           <h2 className="h2-docs">Delivery</h2>
           <p className="txt-compact-medium text-ui-fg-muted">
-            Select how you would like your order delivered
+            {fromQuote ? "As agreed in your quote" : "Select how you would like your order delivered"}
           </p>
           <div className="mt-3">
             <DeliveryCheckSummary />
@@ -353,7 +355,9 @@ export default function CheckoutShippingSection({
                     : null
               const isFreeShipping = priceAmount === 0
               const price = isFreeShipping
-                ? "Free"
+                ? option.name === DELIVERY_INCLUDED
+                  ? "Included"
+                  : "Free"
                 : priceAmount !== null
                   ? convertToLocale({
                       amount: priceAmount,
@@ -394,14 +398,14 @@ export default function CheckoutShippingSection({
                   >
                     <RadioGroup.Item
                       value={option.id}
-                      aria-label={option.name}
+                      aria-label={deliveryName(option.name)}
                       disabled={priceAmount === null && !isLoadingPrices}
                       className="absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent outline-none [&>div]:hidden focus-visible:shadow-borders-interactive-with-focus"
                     />
                     {radioDot}
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="txt-compact-small-plus text-ui-fg-base break-words">
-                        {option.name}
+                        {deliveryName(option.name)}
                       </span>
                       {deliveryLabel && (
                         <span className="txt-compact-xsmall text-ui-fg-subtle">
@@ -436,14 +440,14 @@ export default function CheckoutShippingSection({
                       chosen. It used to be selectable while showing "€NaN". */}
                   <RadioGroup.Item
                     value={option.id}
-                    aria-label={option.name}
+                    aria-label={deliveryName(option.name)}
                     disabled={priceAmount === null && !isLoadingPrices}
                     className="absolute inset-0 z-10 h-full w-full cursor-pointer rounded-md bg-transparent outline-none [&>div]:hidden focus-visible:shadow-borders-interactive-with-focus"
                   />
                   {/* Fixed `w-[180px]` card; a ULID in the name is one
                       unbreakable token and rendered outside the box. */}
                   <span className="txt-compact-medium-plus text-ui-fg-base break-words">
-                    {option.name}
+                    {deliveryName(option.name)}
                   </span>
                   <div className="flex flex-col gap-y-0">
                     <div className="min-h-[20px]">
@@ -491,7 +495,9 @@ export default function CheckoutShippingSection({
           </RadioGroup>
         ) : (
           <p className="txt-compact-small text-ui-fg-subtle">
-            Shipping unavailable
+            {fromQuote
+              ? "Your quote does not cover delivery to this address. Reply to us and we will send you a new one."
+              : "Shipping unavailable"}
           </p>
         )}
       </div>

@@ -34,4 +34,6 @@ export type QuoteCartTerms = {
    * should show the plain total rather than invent a split.
    */
   unavailable_reason: string | null
+  /** The buyer accepted a newer quote for the same pieces: this cart can no longer be paid. */
+  replaced?: boolean
 }

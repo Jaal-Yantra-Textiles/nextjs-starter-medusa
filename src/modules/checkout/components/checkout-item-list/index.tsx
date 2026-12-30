@@ -5,6 +5,7 @@ import Image from "next/image"
 import type { HttpTypes } from "@medusajs/types"
 import { convertToLocale } from "@lib/util/money"
 import { updateLineItem } from "@lib/data/cart"
+import { isQuoteCart } from "@lib/util/quote-cart"
 import { useCartUpdate } from "@modules/checkout/context/cart-update-context"
 import DeleteButton from "@modules/common/components/delete-button"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
@@ -18,9 +19,12 @@ interface CheckoutItemListProps {
 function CheckoutItem({
   item,
   currencyCode,
+  fixed,
 }: {
   item: HttpTypes.StoreCartLineItem
   currencyCode: string
+  /** From a quote: no change, no removal. */
+  fixed: boolean
 }) {
   const [updating, setUpdating] = useState(false)
   const { trackCartUpdate } = useCartUpdate()
@@ -77,7 +81,7 @@ function CheckoutItem({
             <span className="txt-medium text-ui-fg-subtle">{variantTitle}</span>
           )}
           <div className="flex items-end h-[22.4px]">
-            <DeleteButton id={item.id} />
+            {!fixed && <DeleteButton id={item.id} />}
           </div>
         </div>
       </div>
@@ -87,7 +91,7 @@ function CheckoutItem({
           {item.quantity > 1 ? `${item.quantity} x ${unitPrice}` : total}
         </span>
 
-        <div className="flex items-center justify-center gap-x-4 h-6 px-2 bg-ui-bg-component shadow-elevation-card-rest rounded-[6px]">
+        {!fixed && <div className="flex items-center justify-center gap-x-4 h-6 px-2 bg-ui-bg-component shadow-elevation-card-rest rounded-[6px]">
           <button
             type="button"
             onClick={() => item.quantity > 1 && changeQuantity(item.quantity - 1)}
@@ -111,7 +115,7 @@ function CheckoutItem({
           >
             +
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   )
@@ -130,7 +134,7 @@ export default function CheckoutItemList({ cart }: CheckoutItemListProps) {
       <div className="flex flex-col">
         {items.map((item, idx) => (
           <div key={item.id}>
-            <CheckoutItem item={item} currencyCode={cart.currency_code} />
+            <CheckoutItem item={item} currencyCode={cart.currency_code} fixed={isQuoteCart(cart)} />
             {idx < items.length - 1 && (
               <div className="h-px bg-ui-border-base my-3" />
             )}

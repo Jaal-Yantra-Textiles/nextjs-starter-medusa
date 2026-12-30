@@ -2,6 +2,7 @@ import repeat from "@lib/util/repeat"
 import { HttpTypes } from "@medusajs/types"
 import { Heading, Table } from "@medusajs/ui"
 
+import { isQuoteCart } from "@lib/util/quote-cart"
 import Item from "@modules/cart/components/item"
 import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
@@ -44,6 +45,7 @@ const ItemsTemplate = ({ cart, heading }: ItemsTemplateProps) => {
                       key={item.id}
                       item={item}
                       currencyCode={cart?.currency_code}
+                      fixed={isQuoteCart(cart)}
                     />
                   )
                 })

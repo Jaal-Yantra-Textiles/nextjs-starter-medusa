@@ -35,6 +35,18 @@ export default async function Checkout(props: {
     retrieveQuoteTerms(cart.id),
   ])
 
+  if (quoteTerms?.replaced) {
+    return (
+      <div className="content-container py-16" data-testid="quote-replaced">
+        <h1 className="h2-docs">You accepted a newer quote</h1>
+        <p className="txt-medium text-ui-fg-subtle mt-2 max-w-md">
+          This order came from an earlier quote, so it can no longer be paid. Open the newer quote from your email to
+          pay for it.
+        </p>
+      </div>
+    )
+  }
+
   if (variant === "single") {
     return (
       <PaymentWrapper cart={cart}>
