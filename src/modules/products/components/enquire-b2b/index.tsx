@@ -24,6 +24,9 @@ const madeChoice = (spec: StoreProductSpec, now: SpecChoiceState) => {
   return hasAnySpecChoice(spec, now) || Object.entries(now.options).some(([k, v]) => !!v && start[k] !== v)
 }
 
+/** The form opens under the price, often below the edge of the window. */
+const showWhole = (form: HTMLDivElement | null) => form?.scrollIntoView({ block: "nearest" })
+
 /**
  * "Enquire for B2B" (#2984): puts this piece on the buyer's request list. It
  * asks only how many and a note; extras are the ones already picked above,
@@ -97,7 +100,7 @@ export default function EnquireB2b({
           Enquire for B2B
         </Button>
       ) : (
-        <div className="flex flex-col gap-y-3 rounded-md border border-ui-border-base p-4">
+        <div ref={showWhole} className="flex flex-col gap-y-3 rounded-md border border-ui-border-base p-4">
           <Text size="small" className="text-ui-fg-subtle">
             Buying for a business? Add this piece to a request and the shop sends you a price.
           </Text>
