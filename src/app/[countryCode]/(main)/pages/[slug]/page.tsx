@@ -53,6 +53,8 @@ export default async function Page({
   // A page from the Pages section still wears the store's style: it takes the
   // look of the shell's own pages instead of the classic one.
   const isShell = !!readShellStyles(website?.theme)
+  // Title and text share one centred column; anything wider is centred on it too.
+  const column = isShell ? "mx-auto w-full max-w-3xl" : ""
   const shellPage = isShell ? readShell(website?.theme)?.pages.find((p) => p.slug === slug) : undefined
   if (shellPage) {
     const region = countryCode ? await getRegion(countryCode) : null
@@ -83,14 +85,14 @@ export default async function Page({
     subtitle?: string,
     align: "left" | "center" = "center"
   ) => isShell ? (
-    <section className="pb-2">
+    <section className={`${column} pb-2`}>
       {title && (
         <h1 className="text-3xl small:text-5xl" {...(isVisualEditor ? { "data-field": "title" } : {})}>
           {title}
         </h1>
       )}
       {subtitle && (
-        <p className="mt-4 max-w-3xl text-ui-fg-subtle" {...(isVisualEditor ? { "data-field": "subtitle" } : {})}>
+        <p className="mt-4 text-ui-fg-subtle" {...(isVisualEditor ? { "data-field": "subtitle" } : {})}>
           {subtitle}
         </p>
       )}
@@ -123,7 +125,7 @@ export default async function Page({
   )
 
   // Lines of text the full width of a wide screen are hard to read.
-  const proseWidth = isShell ? "max-w-3xl pb-8" : "max-w-none"
+  const proseWidth = isShell ? `${column} pb-8` : "max-w-none"
 
   const renderMain = (
     body?: unknown,
@@ -245,7 +247,7 @@ export default async function Page({
     const images: Array<{ url?: string; alt?: string }> =
       content?.images || []
     return (
-      <section>
+      <section className={isShell ? "mx-auto w-full max-w-5xl" : undefined}>
         {content?.title && (
           <h2
             className="text-xl md:text-2xl font-semibold mb-4"
@@ -832,12 +834,12 @@ export default async function Page({
   return (
     <article className="content-container py-6 md:py-10" {...(isShell ? { "data-sh-page": "page" } : {})}>
       {blocks.some((b) => b.type === "Hero") ? null : (
-        <h1 className="mb-6 text-2xl md:text-3xl font-semibold">
+        <h1 className={`${column} mb-6 text-2xl md:text-3xl font-semibold`}>
           {page.title}
         </h1>
       )}
 
-      <nav aria-label="Breadcrumb" className="mb-6">
+      <nav aria-label="Breadcrumb" className={`${column} mb-6`}>
         <ol className="flex items-center gap-2 text-ui-fg-subtle text-sm">
           <li>
             <LocalizedClientLink href="/" className="hover:text-ui-fg-base">
