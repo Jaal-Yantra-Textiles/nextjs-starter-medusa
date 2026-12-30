@@ -241,6 +241,8 @@ export type BriefView = {
   submitted_at: string | null
   expires_at: string | null
   estimate_disclaimer: string
+  /** Which prices this is. Sent back with the brief. Absent on an older backend. */
+  price_version?: string
   options: BriefOption[]
   questions: BriefQuestion[]
   updates: BriefUpdate[]
@@ -274,6 +276,8 @@ export type SaveBriefInput = {
   /** part id → pieces, where she may change it. */
   part_quantities?: Record<string, number>
   submit?: boolean
+  /** With `submit`: the `price_version` that was on the screen when the button was pressed. */
+  price_version?: string
 }
 
 export const saveBrief = async (

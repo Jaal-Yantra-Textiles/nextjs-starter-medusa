@@ -82,12 +82,12 @@ export function useBriefAutosave({
 
   /** Her choices first, then "send": a brief that is not complete yet keeps what she chose. */
   const submit = useCallback(
-    async (patch: BriefPatch & { selected_option_ids: string[] }): Promise<boolean> => {
-      const { selected_option_ids, ...choices } = patch
+    async (patch: BriefPatch & { selected_option_ids: string[]; price_version?: string }): Promise<boolean> => {
+      const { selected_option_ids, price_version, ...choices } = patch
       waiting.current = mergePatches(waiting.current ?? {}, choices)
       if (!(await flush())) return false
       setSaving(true)
-      const res = await saveBrief(token, countryCode, { selected_option_ids, submit: true }).catch(() => null)
+      const res = await saveBrief(token, countryCode, { selected_option_ids, price_version, submit: true }).catch(() => null)
       setSaving(false)
       if (!res?.brief) {
         setError((res?.refused && res.error) || LOST_SEND)
