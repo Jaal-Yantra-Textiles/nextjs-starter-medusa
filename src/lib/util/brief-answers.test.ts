@@ -18,7 +18,8 @@ describe("colours", () => {
     assert.deepEqual(presetColour("Undyed"), { hex: null, name: "Undyed", quantity: null })
   })
   it("survives an older text answer or a broken list", () => {
-    assert.deepEqual(readColours("maroon"), [])
+    assert.deepEqual(readColours("maroon"), [{ hex: null, name: "maroon", quantity: null }])
+    assert.deepEqual(readColours("  "), [])
     assert.deepEqual(readColours([null, "x", { hex: 3, quantity: "2" }]), [{ hex: null, name: null, quantity: null }])
   })
   it("counts pieces against the order quietly", () => {

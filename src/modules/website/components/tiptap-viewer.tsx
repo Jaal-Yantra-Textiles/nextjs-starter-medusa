@@ -2,6 +2,8 @@
 
 import React from "react"
 
+import { cleanHtml } from "@lib/util/safe-html"
+
 type TipTapViewerProps = {
   doc: any
   className?: string
@@ -189,7 +191,8 @@ function renderNode(node: any): string {
 
 export function renderTipTapBody(doc: any): string {
   try {
-    return (doc?.content || []).map(renderNode).join("")
+    // Addresses in it are the partner's: the cleaning drops any that could run.
+    return cleanHtml((doc?.content || []).map(renderNode).join(""))
   } catch {
     return ""
   }

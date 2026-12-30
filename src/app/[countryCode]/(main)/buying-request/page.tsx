@@ -16,7 +16,11 @@ export const dynamic = "force-dynamic"
 
 export default async function BuyingRequestPage({ params }: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await params
-  const [settings, regions] = await Promise.all([getRequestSettings(countryCode), listRegions()])
+  const [settings, regions] = await Promise.all([
+    // Asked anew each time: the shop may have started to run its own scripts a minute ago.
+    getRequestSettings(countryCode, true),
+    listRegions(),
+  ])
   if (!settings.enabled) notFound()
   const countries = regions
     .flatMap((r) => r.countries ?? [])
@@ -31,7 +35,14 @@ export default async function BuyingRequestPage({ params }: { params: Promise<{ 
         </Heading>
         <Text className="text-ui-fg-subtle">Send your list to {shopName}. They answer with one price for all of it.</Text>
       </div>
-      <RequestForm shopName={shopName} deposit={settings.deposit} countries={countries} countryCode={countryCode} />
+      <RequestForm
+        shopName={shopName}
+        deposit={settings.deposit}
+        countries={countries}
+        countryCode={countryCode}
+        priceBox={settings.price_box === true}
+        priceContact={settings.price_contact ?? null}
+      />
     </div>
   )
 }

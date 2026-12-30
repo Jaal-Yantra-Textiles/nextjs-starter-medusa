@@ -38,6 +38,17 @@ export default function QuotePriceAsk({ token, shopName }: { token: string; shop
     }
   }, [token])
 
+  if (state?.write_to) {
+    return (
+      <Text className="txt-small mt-6 text-ui-fg-subtle" data-testid="price-ask-write">
+        Want a different price? Write to JYT at{" "}
+        <a className="underline" href={`mailto:${state.write_to}`}>
+          {state.write_to}
+        </a>
+        . {shopName || "The shop"} does not see that.
+      </Text>
+    )
+  }
   if (!state || (!state.can_ask && !state.ask)) return null
   const { ask } = state
 
@@ -47,7 +58,7 @@ export default function QuotePriceAsk({ token, shopName }: { token: string; shop
     if (!body || busy) return
     setBusy(true)
     setError(null)
-    const res = await sendPriceAsk(token, body).catch(() => null)
+    const res = await sendPriceAsk(token, body, readKept(token)).catch(() => null)
     setBusy(false)
     if (!res?.sent) {
       setError(res?.error ?? "Could not send your price. Please try again.")

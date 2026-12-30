@@ -77,7 +77,7 @@ export default function RequestStatus({ id }: { id: string }) {
 
   if (request.status === "awaiting_deposit") {
     return (
-      <Page title={waiting ? "Checking your payment…" : "The deposit has not arrived"}>
+      <Page title={waiting ? "Waiting for your deposit" : "The deposit has not arrived"}>
         <Text className="text-ui-fg-subtle" role="status">
           Your request is saved. It is sent as soon as the {amount} deposit is paid. Just paid? This page changes by itself; you do not need to
           pay again.
@@ -85,7 +85,7 @@ export default function RequestStatus({ id }: { id: string }) {
         <div className="flex flex-col gap-2 xsmall:flex-row">
           {request.pay_url && (
             <a href={request.pay_url} data-testid="request-pay-link">
-              <Button className="w-full" variant={waiting ? "secondary" : "primary"}>
+              <Button className="w-full" variant="primary">
                 Pay the deposit
               </Button>
             </a>
@@ -106,9 +106,9 @@ export default function RequestStatus({ id }: { id: string }) {
     : null
   const line =
     deposit.status === "refunded"
-      ? `Your ${amount} deposit was sent back. Your bank can take a few days to show it.`
+      ? `Your ${amount} deposit was returned. Your bank can take a few days to show it.`
       : deposit.status === "refunding"
-        ? `Your ${amount} deposit is on its way back to you.`
+        ? `We asked for your ${amount} deposit to be returned to you. You get an email when it is done.`
         : deposit.status === "credited"
           ? `Your ${amount} deposit came off your order.`
           : deposit.quoted

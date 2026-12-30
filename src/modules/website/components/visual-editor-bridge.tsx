@@ -2,6 +2,8 @@
 
 import { useEffect, useCallback, useRef } from "react"
 
+import { cleanHtml, isSafeUrl } from "@lib/util/safe-html"
+
 import { renderTipTapBody } from "./tiptap-viewer"
 
 type BlockInfo = {
@@ -708,7 +710,7 @@ export default function VisualEditorBridge({ blocks }: VisualEditorBridgeProps) 
 
         if (typeof value === "string") {
           if (key === "body" || (typeof value === "string" && value.trim().startsWith("<"))) {
-            fieldEl.innerHTML = value
+            fieldEl.innerHTML = cleanHtml(value)
           } else {
             fieldEl.textContent = value
           }
@@ -787,6 +789,8 @@ export default function VisualEditorBridge({ blocks }: VisualEditorBridgeProps) 
   // Handle messages from admin panel
   useEffect(() => {
     const handleMessage = (event: MessageEvent<AdminToIframeMessage>) => {
+      // Only the editor this page is framed in: any other window can post too.
+      if (window.parent === window || event.source !== window.parent) return
       const data = event.data
       if (!data || typeof data !== "object" || !("type" in data)) return
 
@@ -820,7 +824,7 @@ export default function VisualEditorBridge({ blocks }: VisualEditorBridgeProps) 
           disableInlineEditing()
           break
         case "INSERT_IMAGE_AT_CURSOR":
-          document.execCommand("insertImage", false, data.imageUrl)
+          if (isSafeUrl(data.imageUrl)) document.execCommand("insertImage", false, data.imageUrl)
           break
       }
     }

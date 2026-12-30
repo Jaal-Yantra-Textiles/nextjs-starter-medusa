@@ -23,6 +23,13 @@ export type RequestSettings = {
   shop_name?: string | null
   /** Null = the deposit cannot be paid from this country, so nothing can be sent. */
   deposit: RequestDeposit | null
+  /**
+   * May this shop's pages ask for a private price? Only when JYT says so: a
+   * shop that runs scripts of its own could read what is typed.
+   */
+  price_box?: boolean
+  /** Where to write to JYT instead. */
+  price_contact?: string | null
 }
 
 export type BuyingRequestView = {
@@ -85,12 +92,11 @@ type SentRequest =
   | { request: null; token: null; error: null; changed: RequestDeposit | null }
 
 /** A shop that cannot be asked takes no requests: a product page never fails over this. */
-export const getRequestSettings = async (country?: string): Promise<RequestSettings> => {
+export const getRequestSettings = async (country?: string, fresh = false): Promise<RequestSettings> => {
   try {
     return await jytFetch<RequestSettings>("/store/b2b/buying-requests/settings", {
       query: country ? { country } : undefined,
-      next: { revalidate: 300 },
-      cache: "force-cache",
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 300 }, cache: "force-cache" as const }),
     })
   } catch {
     return { enabled: false, deposit: null }

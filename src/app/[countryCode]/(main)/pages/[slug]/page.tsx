@@ -1,3 +1,4 @@
+import { cleanHtml } from "@lib/util/safe-html"
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { getWebsite, getWebsitePage } from "@lib/data/website"
@@ -157,7 +158,7 @@ export default async function Page({
           {sectionTitle && (
             <h2 className="mt-0 mb-6" {...titleProps}>{sectionTitle}</h2>
           )}
-          <div {...fieldProps} dangerouslySetInnerHTML={{ __html: body }} />
+          <div {...fieldProps} dangerouslySetInnerHTML={{ __html: cleanHtml(body) }} />
         </section>
       )
     }
@@ -801,7 +802,7 @@ export default async function Page({
             <TipTapViewer doc={content.body} className="tiptap-content" />
           </div>
         ) : content?.body && typeof content.body === "string" && content.body.trim().startsWith("<") ? (
-          <div {...(isVisualEditor ? { "data-field": "body" } : {})} dangerouslySetInnerHTML={{ __html: content.body }} />
+          <div {...(isVisualEditor ? { "data-field": "body" } : {})} dangerouslySetInnerHTML={{ __html: cleanHtml(content.body) }} />
         ) : content?.body && typeof content.body === "string" ? (
           <p
             className="text-sm text-ui-fg-subtle"

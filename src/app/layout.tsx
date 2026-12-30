@@ -1,3 +1,4 @@
+import { jsonForScript } from "@lib/util/safe-html"
 import { getRequestBaseURL } from "@lib/util/base-url"
 import { getWebsite, type WebsiteAnalytics, type WebsiteTheme } from "@lib/data/website"
 import { CustomAnalyticsInjector } from "@modules/website/components/custom-analytics-injector"
@@ -103,11 +104,11 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
       <head>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonForScript(organizationLd) }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonForScript(websiteLd) }}
         />
         {provider === "in_house" && websiteId && (
           <script

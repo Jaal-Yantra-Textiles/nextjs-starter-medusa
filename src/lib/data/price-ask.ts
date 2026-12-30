@@ -21,7 +21,13 @@ export type PriceAsk = {
   created_at: string
 }
 
-export type PriceAskState = { can_ask: boolean; currency_code: string; ask: PriceAsk | null }
+export type PriceAskState = {
+  can_ask: boolean
+  currency_code: string
+  ask: PriceAsk | null
+  /** This shop runs scripts of its own, so nothing private is typed or shown here: the buyer writes to JYT. */
+  write_to?: string
+}
 
 const path = (token: string) => `/store/b2b/quotes/${encodeURIComponent(token)}/price-ask`
 
@@ -39,10 +45,18 @@ export const getPriceAsk = async (token: string, askToken: string | null): Promi
 
 export const sendPriceAsk = async (
   token: string,
-  body: { amount: number; basis: AskBasis; note: string | null }
+  body: { amount: number; basis: AskBasis; note: string | null },
+  /** What this browser got last time: with it the new price takes the place of the old one. */
+  askToken: string | null
 ): Promise<{ sent: PriceAskState & { ask_token: string }; error: null } | { sent: null; error: string }> => {
   try {
-    return { sent: await jytFetch<PriceAskState & { ask_token: string }>(path(token), { method: "POST", body, cache: "no-store" }), error: null }
+    const sent = await jytFetch<PriceAskState & { ask_token: string }>(path(token), {
+      method: "POST",
+      body,
+      cache: "no-store",
+      headers: askToken ? { "x-price-ask-token": askToken } : {},
+    })
+    return { sent, error: null }
   } catch (e: any) {
     return { sent: null, error: e?.message || "Could not send your price. Please try again." }
   }

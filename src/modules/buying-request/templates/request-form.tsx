@@ -44,11 +44,16 @@ export default function RequestForm({
   deposit: firstDeposit,
   countries,
   countryCode,
+  priceBox,
+  priceContact,
 }: {
   shopName: string
   deposit: RequestDeposit | null
   countries: HttpTypes.StoreRegionCountry[]
   countryCode: string
+  /** False = no private price may be typed on this shop's pages. */
+  priceBox: boolean
+  priceContact: string | null
 }) {
   const { list, setList } = useRequestList()
   const [ready, setReady] = useState(false)
@@ -96,7 +101,7 @@ export default function RequestForm({
   const busy = !!step
   /** One line on how the amount was reached. */
   const how = deposit ? howReached(deposit, list.length > 0) : ""
-  const badPrice = !!mind.amount.trim() && !askFrom(mind)
+  const badPrice = priceBox && !!mind.amount.trim() && !askFrom(mind)
   const nothing = !list.length && !draft.message.trim()
 
   /** Photos one by one. Answers with what did not go. */
@@ -161,7 +166,7 @@ export default function RequestForm({
       // An earlier try that was never paid: its payment link stops working.
       replaces: sentRequests().at(-1)?.token ?? null,
       shown_deposit: deposit.amount,
-      price_in_mind: askFrom(mind),
+      price_in_mind: priceBox ? askFrom(mind) : null,
     }).catch(() => null)
     if (res && res.changed !== undefined) {
       // Never another amount without a second yes: show it, and stop here.
@@ -251,7 +256,12 @@ export default function RequestForm({
             data-testid="request-message"
           />
           <Text className="text-small-regular text-ui-fg-subtle">
-            {shopName} reads this. A price you have in mind goes in the box below, which only JYT sees.
+            {shopName} reads this.{" "}
+            {priceBox && deposit
+              ? "A price you have in mind goes in the box below, which only JYT sees."
+              : priceContact
+                ? `If you have a price in mind that ${shopName} should not see, write to JYT at ${priceContact}.`
+                : ""}
           </Text>
           <FileDrop
             files={photos}
@@ -268,7 +278,7 @@ export default function RequestForm({
           />
         </section>
 
-        {deposit && (
+        {priceBox && deposit && (
           <section className="flex flex-col gap-y-3" data-testid="price-in-mind">
             <Heading level="h2">Price you have in mind (optional)</Heading>
             <Text className="text-small-regular text-ui-fg-subtle">{onlyJyt(shopName)}</Text>

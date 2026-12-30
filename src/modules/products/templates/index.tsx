@@ -1,3 +1,4 @@
+import { jsonForScript } from "@lib/util/safe-html"
 import { Suspense } from "react"
 
 import ImageGallery from "@modules/products/components/image-gallery"
@@ -88,11 +89,11 @@ const ProductTemplate = async ({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonForScript(jsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonForScript(breadcrumbLd) }}
       />
       {showBreadcrumbs && (
         <nav

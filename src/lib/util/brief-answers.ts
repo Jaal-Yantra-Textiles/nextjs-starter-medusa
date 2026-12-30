@@ -32,8 +32,9 @@ export const presetColour = (preset: string): BriefColour => {
     : { hex: null, name: preset.trim() || null, quantity: null }
 }
 
+/** An older answer is one line of text: shown as a colour with that name, so saving again does not lose it. */
 export const readColours = (value: unknown): BriefColour[] =>
-  (Array.isArray(value) ? value : []).filter(isObject).map((c) => ({
+  (Array.isArray(value) ? value : typeof value === "string" && value.trim() ? [{ name: value.trim() }] : []).filter(isObject).map((c) => ({
     hex: typeof c.hex === "string" ? c.hex : null,
     name: typeof c.name === "string" ? c.name : null,
     quantity: typeof c.quantity === "number" ? c.quantity : null,
