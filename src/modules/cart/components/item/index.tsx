@@ -18,9 +18,11 @@ type ItemProps = {
   item: HttpTypes.StoreCartLineItem
   type?: "full" | "preview"
   currencyCode: string
+  /** From a quote: no change, no removal. */
+  fixed?: boolean
 }
 
-const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
+const Item = ({ item, type = "full", currencyCode, fixed = false }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -76,7 +78,13 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         />
       </Table.Cell>
 
-      {type === "full" && (
+      {type === "full" && fixed && (
+        <Table.Cell>
+          <Text className="txt-medium" data-testid="product-quantity">{item.quantity}</Text>
+        </Table.Cell>
+      )}
+
+      {type === "full" && !fixed && (
         <Table.Cell>
           <div className="flex gap-2 items-center w-28">
             <DeleteButton id={item.id} data-testid="product-delete-button" />

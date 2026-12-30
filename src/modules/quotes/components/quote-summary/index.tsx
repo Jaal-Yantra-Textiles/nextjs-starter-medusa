@@ -133,6 +133,7 @@ const Column = ({
   tax,
   currency_code,
   freightNote,
+  deliveryIncluded,
   emphasis,
 }: {
   title: string
@@ -140,6 +141,7 @@ const Column = ({
   tax: QuoteTax
   currency_code: string
   freightNote?: string
+  deliveryIncluded?: boolean
   emphasis?: boolean
 }) => (
   <div
@@ -158,14 +160,18 @@ const Column = ({
         value={convertToLocale({ amount: money.subtotal, currency_code })}
       />
       <Row
-        label="Freight"
-        value={convertToLocale({ amount: money.freight, currency_code })}
-        sub={freightNote}
+        label={deliveryIncluded ? "Delivery" : "Freight"}
+        value={
+          deliveryIncluded
+            ? "Included"
+            : convertToLocale({ amount: money.freight, currency_code })
+        }
+        sub={deliveryIncluded ? undefined : freightNote}
       />
       <Row
         // "Goods + freight" rather than "Landed": on an export it is neither
         // landed nor final, and the same words have to be true in both cases.
-        label="Goods + freight"
+        label={deliveryIncluded ? "Goods with delivery" : "Goods + freight"}
         value={convertToLocale({ amount: money.landed_total, currency_code })}
         strong={money.gross_total === null}
       />
@@ -212,6 +218,7 @@ const QuoteSummary = ({ quote }: { quote: QuoteView }) => {
             tax={tax}
             currency_code={currency_code}
             freightNote={freightNote}
+            deliveryIncluded={quote.delivery_included}
             emphasis
           />
         ) : null}
@@ -222,6 +229,7 @@ const QuoteSummary = ({ quote }: { quote: QuoteView }) => {
             tax={tax}
             currency_code={currency_code}
             freightNote={freightNote}
+            deliveryIncluded={quote.delivery_included}
           />
         ) : null}
       </div>
@@ -305,7 +313,7 @@ const QuoteSummary = ({ quote }: { quote: QuoteView }) => {
        * carrier failing says nothing once somebody has supplied the real
        * figure.
        */}
-      {freight.overridden ? (
+      {quote.delivery_included ? null : freight.overridden ? (
         <Text className="txt-small text-ui-fg-muted">
           Freight for this lane was quoted by hand against a carrier&apos;s
           tariff rather than rated automatically.

@@ -125,7 +125,7 @@ const QuoteTemplate = ({
           {/* Above the prices. Almost everyone who opens this link is opening their
           first one, and the question "is this a bill?" has to be answered
           before the numbers, not after them. */}
-          <QuoteHowItWorks token={token} depositLine={depositLine} />
+          <QuoteHowItWorks token={token} depositLine={depositLine} quantitiesFixed={quote.quantities_fixed} />
 
           {/* Whose hands make this, WITH their facts — one section rather than a
           credit line at the top and a table of the same workshop's details

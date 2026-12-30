@@ -6,6 +6,7 @@ import {
   designOrderRegionLockMessage,
   isDesignOrderCart,
 } from "@lib/util/design-order-cart"
+import { isQuoteCart } from "@lib/util/quote-cart"
 import { HttpTypes } from "@medusajs/types"
 import { updateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -92,8 +93,7 @@ export async function retrieveCart(cartId?: string, fields?: string) {
  * Not exported: this file is `"use server"`, where every export must be an
  * async server action.
  */
-const isQuoteBoundCart = (cart?: { metadata?: Record<string, unknown> | null } | null) =>
-  Boolean(cart?.metadata?.quote_id)
+const isQuoteBoundCart = isQuoteCart
 
 /**
  * Carts that must stay in the region they were made in: quote carts (above)

@@ -23,6 +23,11 @@ const money = (amount: number | null | undefined, currency_code: string) =>
     ? "—"
     : convertToLocale({ amount, currency_code })
 
+/** The column's name, where the table has no room for a row of them. */
+const PhoneLabel = ({ children }: { children: string }) => (
+  <Text className="txt-small text-ui-fg-muted sm:hidden">{children}</Text>
+)
+
 const LineRow = ({
   line,
   currency_code,
@@ -41,8 +46,8 @@ const LineRow = ({
     lines: DialledLine[]
   } | null
 }) => (
-  <tr className="border-b border-ui-border-base last:border-b-0">
-    <td className="py-4 pr-4 align-top">
+  <tr className="flex flex-wrap items-start justify-between gap-x-4 border-b border-ui-border-base py-4 last:border-b-0 sm:table-row">
+    <td className="block w-full pb-3 align-top sm:table-cell sm:w-auto sm:py-4 sm:pr-4">
       <div className="flex gap-x-4">
         {/* 🔴 No placeholder photo. A plausible WRONG image on a quote is worse
             than an empty cell — the buyer is agreeing to *that* item. The box
@@ -77,7 +82,7 @@ const LineRow = ({
             </Text>
           ) : null}
           {line.note ? (
-            <Text className="txt-small text-ui-fg-muted italic mt-1">
+            <Text className="txt-small text-ui-fg-muted italic mt-1 whitespace-pre-line">
               {line.note}
             </Text>
           ) : null}
@@ -139,7 +144,8 @@ const LineRow = ({
         </div>
       </div>
     </td>
-    <td className="py-4 px-4 align-top text-right whitespace-nowrap">
+    <td className="block align-top whitespace-nowrap sm:table-cell sm:px-4 sm:py-4 sm:text-right">
+      <PhoneLabel>Qty</PhoneLabel>
       {dial ? (
         <QuoteQuantity
           countryCode={dial.countryCode}
@@ -154,7 +160,8 @@ const LineRow = ({
       )}
     </td>
     {showQuoted ? (
-      <td className="py-4 px-4 align-top text-right whitespace-nowrap">
+      <td className="block align-top text-right whitespace-nowrap sm:table-cell sm:px-4 sm:py-4">
+        <PhoneLabel>Quoted</PhoneLabel>
         <Text className="txt-medium text-ui-fg-base">
           {money(line.quoted_unit_amount, currency_code)}
         </Text>
@@ -164,7 +171,8 @@ const LineRow = ({
       </td>
     ) : null}
     {showLive ? (
-      <td className="py-4 pl-4 align-top text-right whitespace-nowrap">
+      <td className="block align-top text-right whitespace-nowrap sm:table-cell sm:py-4 sm:pl-4">
+        <PhoneLabel>Current</PhoneLabel>
         <Text className="txt-medium text-ui-fg-base">
           {money(line.live_unit_amount, currency_code)}
         </Text>
@@ -198,7 +206,7 @@ const QuoteLines = ({
    * quote stays dialable on purpose: "what would 400 cost" is exactly the
    * question that gets answered by replying to the partner.
    */
-  const dial = quote.acceptance?.accepted
+  const dial = quote.acceptance?.accepted || quote.quantities_fixed
     ? null
     : {
         token,
@@ -221,8 +229,8 @@ const QuoteLines = ({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[32rem]">
-        <thead>
+      <table className="block w-full sm:table sm:min-w-[32rem]">
+        <thead className="hidden sm:table-header-group">
           <tr className="border-b border-ui-border-strong">
             <th className="py-3 pr-4 text-left">
               <Text className="txt-small-plus text-ui-fg-subtle">Item</Text>
@@ -244,7 +252,7 @@ const QuoteLines = ({
             ) : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="block sm:table-row-group">
           {lines.map((line) => (
             <LineRow
               key={line.variant_id}
