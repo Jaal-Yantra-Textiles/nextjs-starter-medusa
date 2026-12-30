@@ -91,31 +91,33 @@ function CheckoutItem({
           {item.quantity > 1 ? `${item.quantity} x ${unitPrice}` : total}
         </span>
 
-        {!fixed && <div className="flex items-center justify-center gap-x-4 h-6 px-2 bg-ui-bg-component shadow-elevation-card-rest rounded-[6px]">
-          <button
-            type="button"
-            onClick={() => item.quantity > 1 && changeQuantity(item.quantity - 1)}
-            disabled={updating || item.quantity <= 1}
-            className="txt-compact-xlarge-plus text-ui-fg-subtle disabled:opacity-40 leading-none"
-          >
-            −
-          </button>
-          <span className="txt-compact-xsmall-plus text-ui-fg-subtle min-w-[12px] text-center">
-            {updating ? (
-              <Loader className="w-3 h-3 animate-spin" />
-            ) : (
-              item.quantity
-            )}
-          </span>
-          <button
-            type="button"
-            onClick={() => item.quantity < maxQty && changeQuantity(item.quantity + 1)}
-            disabled={updating || item.quantity >= maxQty}
-            className="txt-compact-xlarge-plus text-ui-fg-subtle disabled:opacity-40 leading-none"
-          >
-            +
-          </button>
-        </div>}
+        {!fixed && (
+          <div className="flex items-center justify-center gap-x-4 h-6 px-2 bg-ui-bg-component shadow-elevation-card-rest rounded-[6px]">
+            <button
+              type="button"
+              onClick={() => item.quantity > 1 && changeQuantity(item.quantity - 1)}
+              disabled={updating || item.quantity <= 1}
+              className="txt-compact-xlarge-plus text-ui-fg-subtle disabled:opacity-40 leading-none"
+            >
+              −
+            </button>
+            <span className="txt-compact-xsmall-plus text-ui-fg-subtle min-w-[12px] text-center">
+              {updating ? (
+                <Loader className="w-3 h-3 animate-spin" />
+              ) : (
+                item.quantity
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => item.quantity < maxQty && changeQuantity(item.quantity + 1)}
+              disabled={updating || item.quantity >= maxQty}
+              className="txt-compact-xlarge-plus text-ui-fg-subtle disabled:opacity-40 leading-none"
+            >
+              +
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
