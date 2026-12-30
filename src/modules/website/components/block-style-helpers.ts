@@ -69,13 +69,11 @@ export function buildBlockStyle(settings: BlockSettings): React.CSSProperties {
     }
   }
 
+  // At LEAST this tall, never exactly: with a fixed height, a section whose
+  // content is taller spills over whatever comes next (photos under the footer).
   const height = settings.height as string | undefined
   if (height) {
-    if (/^\d+$/.test(height.trim())) {
-      styles.height = `${height}px`
-    } else {
-      styles.height = height
-    }
+    styles.minHeight = /^\d+$/.test(height.trim()) ? `${height}px` : height
   }
 
   const aspectRatio = settings.aspectRatio as string | undefined
