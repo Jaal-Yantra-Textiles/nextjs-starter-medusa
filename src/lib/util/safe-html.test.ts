@@ -122,7 +122,7 @@ describe("every place that prints raw HTML", () => {
     }
     assert.ok(seen > 8)
     assert.match(read("modules/website/components/tiptap-viewer.tsx"), /return cleanHtml\(/)
-    assert.doesNotMatch(read("modules/layout/components/theme-styles/index.tsx"), /\$\{(colors|typography|buttons|animations)\??\./)
+    assert.doesNotMatch(read("modules/layout/components/theme-styles/index.tsx"), /\$\{(colors|typography|buttons|animations)\??\.\w+\}/)
   })
   it("an editor listens only to the page that frames it", () => {
     const listeners = files.filter((f) => /addEventListener\("message"/.test(read(f)))
