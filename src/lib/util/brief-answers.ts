@@ -98,3 +98,29 @@ export const answerText = (kind: string, answer: unknown): string | null => {
   const parts = (Array.isArray(answer) ? answer : [answer]).map(one).filter(Boolean)
   return parts.length ? parts.join(", ") : null
 }
+
+/** A colour she can send: a real shade or a name, never a half-typed code. */
+const colourReady = (c: BriefColour): boolean => (c.hex ? !!toHex(c.hex) : !!c.name?.trim())
+
+/** What may be saved while she is still choosing: rows without a colour yet are left out. */
+export const readyColours = (colours: BriefColour[]): BriefColour[] =>
+  colours.filter(colourReady).map((c) => ({ ...c, hex: c.hex ? toHex(c.hex) : null, name: c.name?.trim() || null }))
+
+export type ColourCount = {
+  given: number
+  needed: number
+  /** Every piece has a colour, and every colour a number and a shade or name. */
+  ok: boolean
+  text: string
+}
+
+/** How far the colours of one part are: "5 still to choose", "All 20 chosen", "2 too many". */
+export const countColours = (colours: BriefColour[], needed: number): ColourCount => {
+  const given = colours.reduce((n, c) => n + (c.quantity ?? 0), 0)
+  const count = { given, needed, ok: false }
+  if (given < needed) return { ...count, text: `${needed - given} still to choose` }
+  if (given > needed) return { ...count, text: `${given - needed} too many` }
+  if (colours.some((c) => !c.quantity)) return { ...count, text: "One colour has no number" }
+  if (!colours.every(colourReady)) return { ...count, text: "One colour is not picked yet" }
+  return { ...count, ok: true, text: `All ${needed} chosen` }
+}
