@@ -310,6 +310,10 @@ export type QuoteView = {
   retail?: QuoteRetail | null
   parties?: QuoteParties | null
   acceptance?: QuoteAcceptance | null
+  /** The price covers delivery: say so, and show no freight. */
+  delivery_included?: boolean
+  /** Agreed for these pieces only, so the page offers no quantity control. */
+  quantities_fixed?: boolean
   lines: QuoteViewLine[]
   currency_code: string
   destination_country_code: string

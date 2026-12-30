@@ -77,7 +77,7 @@ const LineRow = ({
             </Text>
           ) : null}
           {line.note ? (
-            <Text className="txt-small text-ui-fg-muted italic mt-1">
+            <Text className="txt-small text-ui-fg-muted italic mt-1 whitespace-pre-line">
               {line.note}
             </Text>
           ) : null}
@@ -198,7 +198,7 @@ const QuoteLines = ({
    * quote stays dialable on purpose: "what would 400 cost" is exactly the
    * question that gets answered by replying to the partner.
    */
-  const dial = quote.acceptance?.accepted
+  const dial = quote.acceptance?.accepted || quote.quantities_fixed
     ? null
     : {
         token,

@@ -48,12 +48,20 @@ const BASE_STEPS: Step[] = [
   },
 ]
 
+/** A price agreed for the pieces of a brief: the page has no quantity control to explain. */
+const FIXED_STEP: Step = {
+  title: "Check the pieces",
+  body: "This price is for the pieces below. If you need another number, reply to our email and we will send a new quote.",
+}
+
 const QuoteHowItWorks = ({
   token,
+  quantitiesFixed,
   depositLine,
 }: {
   /** Scopes the dismissal, so one quote's guide is not the next quote's. */
   token: string
+  quantitiesFixed?: boolean
   /** The REAL split, when the backend computed it. Never a generic sentence. */
   depositLine?: string | null
 }) => {
@@ -63,7 +71,7 @@ const QuoteHowItWorks = ({
   const steps: Step[] = BASE_STEPS.map((s, i) =>
     // The last step is the one people misremember, so it states the actual
     // numbers wherever we have them rather than "a deposit".
-    i === BASE_STEPS.length - 1 && depositLine ? { ...s, body: depositLine } : s
+    i === BASE_STEPS.length - 1 && depositLine ? { ...s, body: depositLine } : i === 1 && quantitiesFixed ? FIXED_STEP : s
   )
 
   useEffect(() => {
