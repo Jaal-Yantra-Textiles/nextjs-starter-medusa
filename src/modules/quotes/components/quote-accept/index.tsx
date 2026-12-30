@@ -76,6 +76,8 @@ const QuoteAcceptPanel = ({
     className ?? "mt-10"
   )
 
+  const alreadyPaid = acceptance.already_paid ?? 0
+
   const money = (amount: number | null) =>
     amount === null
       ? "—"
@@ -154,6 +156,14 @@ const QuoteAcceptPanel = ({
             {money(acceptance.balance_amount)}
           </dd>
         </div>
+        {alreadyPaid > 0 ? (
+          <div className="flex items-center justify-between">
+            <dt className="txt-small text-ui-fg-subtle">Deposit already paid</dt>
+            <dd className="txt-medium text-ui-fg-subtle">
+              {money(alreadyPaid)}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between border-t border-ui-border-base pt-2">
           <dt className="txt-small-plus text-ui-fg-base">Order total</dt>
           <dd className="txt-medium-plus text-ui-fg-base">
@@ -161,6 +171,13 @@ const QuoteAcceptPanel = ({
           </dd>
         </div>
       </dl>
+
+      {alreadyPaid > 0 ? (
+        <Text className="txt-small text-ui-fg-subtle mt-2">
+          The {money(alreadyPaid)} deposit you already paid is taken off. The{" "}
+          {acceptance.deposit_pct}% is worked out on what is left.
+        </Text>
+      ) : null}
 
       <Button
         className="mt-5 w-full"
