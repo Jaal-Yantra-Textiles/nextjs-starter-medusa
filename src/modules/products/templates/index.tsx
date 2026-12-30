@@ -155,7 +155,10 @@ const ProductTemplate = async ({
         >
           <ImageGallery images={images} layout={imageLayout} />
         </div>
-        <div className="flex flex-col small:sticky small:top-48 small:py-0 small:max-w-[300px] w-full py-8 gap-y-12">
+        {/* Scrolls by itself when it is taller than the window: it is sticky, so
+            its last button would otherwise stay below the edge. The padding
+            keeps focus rings and the picked swatch's outline from being cut. */}
+        <div className="flex flex-col small:sticky small:top-48 small:py-0 small:px-2 small:-mx-2 small:max-w-[316px] small:max-h-[calc(100vh-13rem)] small:overflow-y-auto w-full py-8 gap-y-12">
           <ProductOnboardingCta />
           <Suspense
             fallback={
