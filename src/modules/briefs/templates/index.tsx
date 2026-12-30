@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
   saveBrief,
-  type BriefFile,
   type BriefFx,
   type BriefOption,
   type BriefQuestion,
@@ -14,11 +13,13 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
-import FileDrop from "@modules/common/components/file-drop"
-import { AnswerValue, ChoiceOptions, ColoursField } from "./answer-fields"
+import { AnswerValue } from "./answer-fields"
 import { isLeftOut, money, onceLine, questionForStyles, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
+import { OrderSummary } from "./order-tables"
+import PartsPage from "./parts-page"
+import { QuestionField } from "./question-field"
 import ProductLayout, { isInlineQuestion } from "./product-layout"
 
 /**
@@ -75,13 +76,15 @@ function BriefPage({
   brief: initial,
   token,
   countryCode,
-  layout = "product",
+  layout: asked = "product",
 }: {
   brief: BriefView
   token: string
   countryCode: string
   layout?: BriefLayout
 }) {
+  // An order made of parts has one page, whichever layout the link asks for.
+  const layout: BriefLayout = initial.options.some((o) => o.order) ? "product" : asked
   const product = layout === "product"
   const [brief, setBrief] = useState(initial)
   const [screen, setScreen] = useState<Screen>(() => firstScreen(initial, layout))
@@ -179,6 +182,8 @@ function BriefPage({
   const detailQuestions = product ? styleQuestions.filter((q) => !isInlineQuestion(q)) : styleQuestions
   const firstStep: Screen = product ? "piece" : "style"
   const shown = chosen[0] ?? brief.options[0]
+  /** An order of several parts is one page of cards, not steps (#2608). */
+  const inParts = product && !!shown?.order && stepIndex >= 0
 
   return (
     <div className={`content-container py-10 ${product ? "max-w-6xl" : "max-w-5xl"}`}>
@@ -194,14 +199,14 @@ function BriefPage({
 
       {/* Product layout: steps stack down the left on desktop so the page
           content starts higher; phones keep the bar on top. */}
-      {stepIndex >= 0 && (
+      {stepIndex >= 0 && !inParts && (
         <div className={product ? "lg:hidden" : undefined}>
           <Progress steps={steps} current={stepIndex} onJump={(i) => i < stepIndex && go(steps[i].key)} />
         </div>
       )}
 
-      <div className={product && stepIndex >= 0 ? "lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-10" : undefined}>
-      {product && stepIndex >= 0 && (
+      <div className={product && stepIndex >= 0 && !inParts ? "lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-10" : undefined}>
+      {product && stepIndex >= 0 && !inParts && (
         <aside className="hidden lg:block">
           <VerticalSteps
             steps={steps}
@@ -217,7 +222,23 @@ function BriefPage({
 
       {screen === "welcome" && <Welcome brief={brief} onStart={() => go("style")} />}
 
-      {screen === "piece" && shown && (
+      {inParts && (
+        <PartsPage
+          brief={brief}
+          option={shown}
+          answers={answers}
+          onAnswer={(q, v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
+          onSelect={(id) => setSelected(new Set([id]))}
+          onBrief={setBrief}
+          onUploaded={onUploaded}
+          onSent={() => go("status")}
+          token={token}
+          countryCode={countryCode}
+          fxLine={fxLine}
+        />
+      )}
+
+      {screen === "piece" && !inParts && shown && (
         <ProductLayout
           brief={brief}
           selected={shown}
@@ -233,7 +254,7 @@ function BriefPage({
         />
       )}
 
-      {screen === "making" && shown && (
+      {screen === "making" && !inParts && shown && (
         <Panel title="How your piece gets made" lead="Each step in the order the work happens, who does it, and what it adds to the price.">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
             <div className="flex flex-col gap-6 min-w-0">
@@ -321,7 +342,7 @@ function BriefPage({
         </Panel>
       )}
 
-      {screen === "details" && (
+      {screen === "details" && !inParts && (
         <Panel title="Tell us about your order" lead="A best guess is fine. The quantity is what the estimate is based on.">
           <div className="flex flex-col gap-5 max-w-2xl" data-testid="brief-form">
             {detailQuestions.map((q) => (
@@ -346,7 +367,7 @@ function BriefPage({
         </Panel>
       )}
 
-      {screen === "review" && (
+      {screen === "review" && !inParts && (
         <Panel title="Check and send" lead="Here's what we'll take to the workshops.">
           <Banner tone="estimate">{brief.estimate_disclaimer}</Banner>
           {fxLine && <Text className="text-small-regular text-ui-fg-muted -mt-2">{fxLine}</Text>}
@@ -997,12 +1018,19 @@ function Summary({
   link: LinkCtx
   fxLine?: string | null
 }) {
-  const answered = brief.questions.filter((q) => questionForStyles(q, chosen.map((o) => o.id)) && q.answer != null && !(Array.isArray(q.answer) && !q.answer.length))
+  // A part's answers show with that part.
+  const answered = brief.questions.filter((q) => !q.part_id && questionForStyles(q, chosen.map((o) => o.id)) && q.answer != null && !(Array.isArray(q.answer) && !q.answer.length))
   return (
     <div className="flex flex-col gap-6 mt-6" data-testid="brief-summary">
       <OptionTabs
         options={chosen}
-        render={(o) => (
+        render={(o) => o.order ? (
+          <>
+            <OrderSummary brief={brief} option={o} fxLine={fxLine} />
+            <StoryBox option={o} link={link} />
+            <TimelineBox option={o} />
+          </>
+        ) : (
         <>
           <ul className="flex flex-col gap-1">
             {o.steps.filter((s) => !isLeftOut(s)).map((s) => {
@@ -1284,119 +1312,6 @@ function Nav({
           {nextLabel}
         </Button>
       </div>
-    </div>
-  )
-}
-
-function QuestionField({
-  q,
-  value,
-  quantity,
-  disabled,
-  onChange,
-  upload,
-}: {
-  q: BriefQuestion
-  value: unknown
-  /** Her quantity answer: the colours are counted against it. */
-  quantity: unknown
-  disabled: boolean
-  onChange: (v: unknown) => void
-  upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
-}) {
-  if (q.kind === "file") {
-    return <FileField q={q} files={(Array.isArray(value) ? value : []) as BriefFile[]} disabled={disabled} onChange={onChange} upload={upload} />
-  }
-  if (q.kind === "colours") {
-    return <ColoursField q={q} value={value} quantity={quantity} disabled={disabled} onChange={onChange} />
-  }
-  const id = `q-${q.key}`
-  const input = "w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-2 text-base-regular disabled:opacity-70"
-  const help = q.help ? <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text> : null
-  const star = q.required ? <span className="text-ui-fg-error"> *</span> : null
-
-  if (q.kind === "multi_choice" || q.kind === "choice") {
-    return (
-      <fieldset className="flex flex-col gap-1">
-        <legend className="text-base-semi mb-1">
-          {q.label}
-          {star}
-        </legend>
-        {help}
-        <ChoiceOptions q={q} value={value} disabled={disabled} onChange={onChange} />
-      </fieldset>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-base-semi">
-        {q.label}
-        {star}
-      </label>
-      {help}
-      {q.kind === "long_text" ? (
-        <textarea id={id} rows={3} className={input} disabled={disabled} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
-      ) : q.kind === "boolean" ? (
-        <input id={id} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-      ) : (
-        <input
-          id={id}
-          className={input}
-          disabled={disabled}
-          type={q.kind === "number" ? "number" : q.kind === "date" ? "date" : q.kind === "link" ? "url" : "text"}
-          min={q.kind === "number" ? 1 : undefined}
-          value={String(value ?? "")}
-          onChange={(e) => onChange(q.kind === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value)}
-        />
-      )}
-    </div>
-  )
-}
-
-/** Uploads go straight to the backend (via /api), one file at a time; removal is saved on Next. */
-function FileField({
-  q,
-  files,
-  disabled,
-  onChange,
-  upload,
-}: {
-  q: BriefQuestion
-  files: BriefFile[]
-  disabled: boolean
-  onChange: (v: unknown) => void
-  upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
-}) {
-  const send = async (file: File): Promise<string | null> => {
-    const fd = new FormData()
-    fd.append("file", file)
-    fd.append("question_key", q.key)
-    fd.append("country", upload.countryCode)
-    try {
-      const res = await fetch(`/api/briefs/${encodeURIComponent(upload.token)}/files`, { method: "POST", body: fd })
-      const json: any = await res.json()
-      if (!res.ok || !json.brief) return json.message || `Could not upload ${file.name}.`
-      upload.onUploaded(json.brief as BriefView)
-      return null
-    } catch {
-      return `Could not upload ${file.name}.`
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-1" data-testid="brief-file-field">
-      <span className="text-base-semi">{q.label}</span>
-      {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
-      <FileDrop
-        files={files}
-        disabled={disabled}
-        max={10}
-        svg
-        onFile={send}
-        onRemove={(f) => onChange(files.filter((x) => x.url !== f.url))}
-        testId="brief-file"
-      />
     </div>
   )
 }

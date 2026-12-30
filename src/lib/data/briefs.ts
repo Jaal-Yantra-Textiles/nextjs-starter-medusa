@@ -77,6 +77,8 @@ export type BriefStep = {
   included?: boolean
   /** Charged once for the whole order, not per piece (one dye lot per colour). */
   per_order?: boolean
+  /** The part of the order this step belongs to; null = the whole order. */
+  part_id?: string | null
   /** The fibre inside this step's price (pashmina yarn): a share of it, never added to it. */
   fibre?: BriefFibre | null
   /** The hand work inside this step's price (days × day rate, one piece): a share, never added. */
@@ -110,6 +112,50 @@ export type BriefOptionStory = {
   points: { label: string; text: string; by: string[] | null }[]
 }
 
+/** One kind of piece in an order made of several (12 stoles, and 4 in another size). */
+export type BriefPart = {
+  id: string
+  title: string
+  quantity: number
+  /** She may change the quantity, down to this. Null = fixed. */
+  min_quantity: number | null
+  size: string | null
+}
+
+export type BriefOrderLine = {
+  step_id: string
+  label: string
+  charge: "piece" | "once"
+  quantity: number
+  /** pending = "we'll confirm", never zero. */
+  state: "priced" | "included" | "pending" | "left_out"
+  unit_low: number | null
+  unit_high: number | null
+  setup: number
+  total_low: number | null
+  total_high: number | null
+  /** What each maker costs over the cheapest one, for one piece. */
+  choices: { choice_id: string; extra: number | null }[]
+}
+
+export type BriefOrder = {
+  currency_code: string
+  quantity: number
+  parts: { part_id: string; quantity: number; lines: BriefOrderLine[]; total_low: number; total_high: number; complete: boolean }[]
+  /** What belongs to no part. */
+  lines: BriefOrderLine[]
+  subtotal_low: number
+  subtotal_high: number
+  gst_rate: number | null
+  gst_low: number | null
+  gst_high: number | null
+  total_low: number
+  total_high: number
+  /** False = a price is still to confirm, so the totals are "so far". */
+  complete: boolean
+  pending: string[]
+}
+
 export type BriefOption = {
   id: string
   title: string
@@ -119,6 +165,9 @@ export type BriefOption = {
   estimate: BriefOptionEstimate
   story: BriefOptionStory
   timeline: BriefTimeline
+  /** Only on a style made of parts. */
+  parts?: BriefPart[]
+  order?: BriefOrder
 }
 
 export type BriefTimeline = {
@@ -154,6 +203,14 @@ export type BriefQuestion = {
   required: boolean
   /** Only these styles ask it; null = every style (#2608: a ready style asks only quantity). */
   option_ids?: string[] | null
+  /** Asked for one part of the order; null = for all of it. */
+  part_id?: string | null
+  /** colours: only the listed ones. */
+  only_listed?: boolean
+  /** colours: the pieces must add up to the part's quantity. */
+  must_add_up?: boolean
+  /** The saved colours against the part's quantity. */
+  pieces?: { given: number; needed: number; ok: boolean } | null
   answer: unknown
 }
 
@@ -213,6 +270,8 @@ export type SaveBriefInput = {
   step_choices?: Record<string, string | null>
   /** step id → true to add an optional extra, false to leave it out. */
   step_included?: Record<string, boolean>
+  /** part id → pieces, where she may change it. */
+  part_quantities?: Record<string, number>
   submit?: boolean
 }
 
