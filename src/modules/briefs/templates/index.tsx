@@ -400,7 +400,9 @@ function Header({ brief }: { brief: BriefView }) {
 function Welcome({ brief, onStart }: { brief: BriefView; onStart: () => void }) {
   const workshops = new Set(brief.options.flatMap((o) => o.steps.flatMap((s) => s.choices.map((c) => c.partner.id))))
   const steps = [
-    { n: 1, title: "Choose a style", body: `${brief.options.length} ways your piece could be made.` },
+    brief.options.length === 1
+      ? { n: 1, title: "See your piece", body: "The style we suggest for you, and how it is made." }
+      : { n: 1, title: "Choose a style", body: `${brief.options.length} ways your piece could be made.` },
     { n: 2, title: "Meet the workshops", body: `${workshops.size} workshops, with work they've made before. Pick who makes what.` },
     { n: 3, title: "Tell us the details", body: "Quantity, size, colours, artwork and when you need it." },
     {

@@ -150,5 +150,6 @@ jobs:
             NEXT_PUBLIC_BASE_URL=${{ vars.NEXT_PUBLIC_BASE_URL }}
             MEDUSA_CLOUD_S3_HOSTNAME=${{ vars.MEDUSA_CLOUD_S3_HOSTNAME }}
             MEDUSA_CLOUD_S3_PATHNAME=${{ vars.MEDUSA_CLOUD_S3_PATHNAME }}
+            IMAGE_HOSTS=${{ vars.IMAGE_HOSTS }}
           # Reads the main build's cache; writes none, so a PR cannot poison it.
           cache-from: type=gha,scope=origin-arm64
