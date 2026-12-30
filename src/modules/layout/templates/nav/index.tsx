@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 
+import { retrieveCart } from "@lib/data/cart"
 import { listRegions } from "@lib/data/regions"
 import { listLocales } from "@lib/data/locales"
 import { getLocale } from "@lib/data/locale-actions"
@@ -19,6 +20,13 @@ import ScrollFlag from "@modules/shell/headers/scroll-flag"
 import { readShellStyles, styleFlag, styleWord } from "@modules/shell/styles/read"
 
 const HEADER_LAYOUTS: HeaderLayout[] = ["classic", "inline", "stacked", "minimal"]
+
+/** " (2)" after the word Cart in the phone's bottom bar; nothing when it is empty. */
+async function CartCount() {
+  const cart = await retrieveCart().catch(() => null)
+  const count = (cart?.items || []).reduce((n, item) => n + (item.quantity || 0), 0)
+  return count > 0 ? <> ({count})</> : null
+}
 
 export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
   const [regions, locales, currentLocale, menu] = await Promise.all([
@@ -42,6 +50,7 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
     return <EditorialHeader theme={theme} links={menu.map((item) => ({ label: String(item.label || ""), href: String(item.href || "/") }))} />
   }
   if (shell && (shellVariant === "mega" || shellVariant === "drawer")) {
+    const bottomBar = styleFlag(shell, "mobile_menu", "bottom_bar") === true
     return (
       <ShellHeader
         variant={shellVariant}
@@ -54,6 +63,14 @@ export default async function Nav({ theme }: { theme?: WebsiteTheme | null }) {
         shrink={shrink}
         transparentOnHero={styleFlag(shell, "header", "transparent_on_hero") === true}
         drawerSide={styleWord(shell, "mobile_menu", "side", ["left", "right"] as const) ?? "left"}
+        bottomBar={bottomBar}
+        cartCount={
+          bottomBar ? (
+            <Suspense fallback={null}>
+              <CartCount />
+            </Suspense>
+          ) : null
+        }
         cart={
           nav?.show_cart_icon === false ? null : (
             <Suspense

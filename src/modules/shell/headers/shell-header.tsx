@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { NavLink } from "@lib/data/website"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
+import BottomBar, { hidesBottomBar } from "./bottom-bar"
+
 /**
  * Shell header variants (jyt#3033), drawn only for a store whose drawing is
  * "shell":
@@ -36,6 +38,10 @@ export type ShellHeaderProps = {
   shrink?: boolean
   transparentOnHero?: boolean
   drawerSide?: "left" | "right"
+  /** Phones: a floating menu at the foot of the screen (mobile_menu.bottom_bar). */
+  bottomBar?: boolean
+  /** The number of pieces in the cart, for the bottom bar (server rendered). */
+  cartCount?: React.ReactNode
   /** Gallery only: draw inside a frame instead of the window (no fixed/sticky). */
   contained?: boolean
   /** Gallery only: the brand frame, repeated on the drawer (it opens outside the frame). */
@@ -244,6 +250,8 @@ export default function ShellHeader(props: ShellHeaderProps) {
     shrink = false,
     transparentOnHero = false,
     drawerSide = "left",
+    bottomBar = false,
+    cartCount,
     contained = false,
     brand,
   } = props
@@ -284,6 +292,7 @@ export default function ShellHeader(props: ShellHeaderProps) {
 
   const here = "/" + pathname.split("/").slice(2).join("/")
   const current = (href: string) => (href === "/" ? here === "/" : here.startsWith(href))
+  const showBottomBar = bottomBar && !contained && !hidesBottomBar(here)
   const active = megaOpen !== null ? menu[megaOpen] : null
   const activeKids = active?.children || []
 
@@ -309,7 +318,9 @@ export default function ShellHeader(props: ShellHeaderProps) {
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
               aria-expanded={drawerOpen}
-              className={`p-2 -ml-2 hover:opacity-70 transition-opacity ${variant === "mega" ? "small:hidden" : ""}`}
+              className={`p-2 -ml-2 hover:opacity-70 transition-opacity ${variant === "mega" ? "small:hidden" : ""} ${
+                showBottomBar ? "invisible small:visible" : ""
+              }`}
               data-testid="nav-menu-button"
             >
               <Burger />
@@ -409,6 +420,17 @@ export default function ShellHeader(props: ShellHeaderProps) {
           </div>
         )}
       </header>
+
+      {showBottomBar && (
+        <BottomBar
+          links={menu}
+          here={here}
+          menuOpen={drawerOpen}
+          onOpenMenu={() => setDrawerOpen(true)}
+          showCart={!!cart}
+          cartCount={cartCount}
+        />
+      )}
 
       <Drawer
         open={drawerOpen}
