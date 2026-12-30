@@ -37,12 +37,22 @@ function textWithMarks(textNode: any): string {
           ? ` target="${escapeHtml(m.attrs.target)}"`
           : ""
         const rel = ` rel="noopener noreferrer"`
-        return `<a href="${href}"${target}${rel}>${acc}</a>`
+        return `<a href="${href}"${target}${rel} class="underline underline-offset-4">${acc}</a>`
       }
       default:
         return acc
     }
   }, txt)
+}
+
+/** Tailwind's reset leaves a heading at body size: it needs a size of its own. */
+const HEADING_SIZE: Record<number, string> = {
+  1: "text-3xl md:text-4xl",
+  2: "text-2xl md:text-3xl",
+  3: "text-xl md:text-2xl",
+  4: "text-lg",
+  5: "text-base font-semibold",
+  6: "text-base font-semibold",
 }
 
 function textAlignClass(attrs?: any): string {
@@ -131,7 +141,7 @@ function renderNode(node: any): string {
   switch (node.type) {
     case "heading": {
       const level = Math.min(Math.max(node.attrs?.level || 2, 1), 6)
-      return `<h${level} class="mb-6 mt-8${textAlignClass(node.attrs)}">${children}</h${level}>`
+      return `<h${level} class="${HEADING_SIZE[level]} mb-3 mt-10${textAlignClass(node.attrs)}">${children}</h${level}>`
     }
     case "paragraph":
       return (

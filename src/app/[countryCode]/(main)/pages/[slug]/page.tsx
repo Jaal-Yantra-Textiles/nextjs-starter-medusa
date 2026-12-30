@@ -50,9 +50,10 @@ export default async function Page({
   // page with the same address, for a store whose drawing is "shell" only.
   // Its elements are drawn by the same fixed map as the home page.
   const website = await getWebsite().catch(() => null)
-  const shellPage = readShellStyles(website?.theme)
-    ? readShell(website?.theme)?.pages.find((p) => p.slug === slug)
-    : undefined
+  // A page from the Pages section still wears the store's style: it takes the
+  // look of the shell's own pages instead of the classic one.
+  const isShell = !!readShellStyles(website?.theme)
+  const shellPage = isShell ? readShell(website?.theme)?.pages.find((p) => p.slug === slug) : undefined
   if (shellPage) {
     const region = countryCode ? await getRegion(countryCode) : null
     if (!region) notFound()
@@ -81,7 +82,20 @@ export default async function Page({
     title?: string,
     subtitle?: string,
     align: "left" | "center" = "center"
-  ) => (
+  ) => isShell ? (
+    <section className="pb-2">
+      {title && (
+        <h1 className="text-3xl small:text-5xl" {...(isVisualEditor ? { "data-field": "title" } : {})}>
+          {title}
+        </h1>
+      )}
+      {subtitle && (
+        <p className="mt-4 max-w-3xl text-ui-fg-subtle" {...(isVisualEditor ? { "data-field": "subtitle" } : {})}>
+          {subtitle}
+        </p>
+      )}
+    </section>
+  ) : (
     <section className="relative mb-8 md:mb-12">
       <div className="w-screen relative left-1/2 right-1/2 -mx-[50vw] bg-gradient-to-b from-ui-bg-base to-transparent">
         <div
@@ -108,6 +122,9 @@ export default async function Page({
     </section>
   )
 
+  // Lines of text the full width of a wide screen are hard to read.
+  const proseWidth = isShell ? "max-w-3xl pb-8" : "max-w-none"
+
   const renderMain = (
     body?: unknown,
     sectionTitle?: string,
@@ -121,7 +138,7 @@ export default async function Page({
       : {}
     if (body && typeof body === "object") {
       return (
-        <section className="prose prose-neutral max-w-none">
+        <section className={`prose prose-neutral ${proseWidth}`}>
           {sectionTitle && (
             <h2 className="mt-0 mb-6" {...titleProps}>{sectionTitle}</h2>
           )}
@@ -134,7 +151,7 @@ export default async function Page({
 
     if (body && typeof body === "string" && body.trim().startsWith("<")) {
       return (
-        <section className="prose prose-neutral max-w-none">
+        <section className={`prose prose-neutral ${proseWidth}`}>
           {sectionTitle && (
             <h2 className="mt-0 mb-6" {...titleProps}>{sectionTitle}</h2>
           )}
@@ -145,7 +162,7 @@ export default async function Page({
 
     const text = typeof body === "string" ? body : ""
     return (
-      <section className="prose prose-neutral max-w-none prose-p:mb-4 prose-headings:mb-6 prose-ul:mb-4 prose-ol:mb-4">
+      <section className={`prose prose-neutral ${proseWidth} prose-p:mb-4 prose-headings:mb-6 prose-ul:mb-4 prose-ol:mb-4`}>
         {sectionTitle && (
           <h2 className="mt-0 mb-6" {...titleProps}>{sectionTitle}</h2>
         )}
@@ -239,13 +256,17 @@ export default async function Page({
         )}
         {images.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4" data-field="images">
-            {images.map((img, i) => (
-              <div key={i} className="rounded-lg overflow-hidden bg-ui-bg-subtle">
+            {images.map((img, i) => {
+              // Two to a row on a phone: an odd last photo takes the whole row.
+              const alone = isShell && images.length % 2 === 1 && i === images.length - 1
+              const shape = !isShell ? "h-48" : alone ? "aspect-[4/3] md:aspect-[4/5]" : "aspect-[4/5]"
+              return (
+              <div key={i} className={`rounded-lg overflow-hidden bg-ui-bg-subtle${alone ? " col-span-2 md:col-span-1" : ""}`}>
                 {img.url ? (
                   <img
                     src={img.url}
                     alt={img.alt || ""}
-                    className="w-full h-48 object-cover"
+                    className={`w-full object-cover ${shape}`}
                   />
                 ) : (
                   <div className="w-full h-48 flex items-center justify-center text-ui-fg-muted text-sm">
@@ -256,7 +277,8 @@ export default async function Page({
                   <p className="text-xs text-ui-fg-muted p-2 text-center">{img.alt}</p>
                 )}
               </div>
-            ))}
+              )
+            })}
           </div>
         ) : (
           <div
@@ -808,7 +830,7 @@ export default async function Page({
     : []
 
   return (
-    <article className="content-container py-6 md:py-10">
+    <article className="content-container py-6 md:py-10" {...(isShell ? { "data-sh-page": "page" } : {})}>
       {blocks.some((b) => b.type === "Hero") ? null : (
         <h1 className="mb-6 text-2xl md:text-3xl font-semibold">
           {page.title}
@@ -864,8 +886,9 @@ export default async function Page({
                   subtitle?: string
                   align?: "left" | "center"
                 }
+                // The store's style owns the colours, so no band of its own.
                 return (
-                  <div key={key} {...blockAttrs} style={blockStyle}>
+                  <div key={key} {...blockAttrs} style={isShell ? undefined : blockStyle}>
                     {renderHero(
                       block.id,
                       content?.title ?? page.title,
