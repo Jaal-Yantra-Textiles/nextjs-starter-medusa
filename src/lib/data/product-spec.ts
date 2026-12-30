@@ -53,6 +53,8 @@ export type StoreSpecOption = {
   help_text?: string | null
   required: boolean
   values: StoreSpecOptionValue[]
+  /** Offered on these variants only; null = on all of them. */
+  variant_ids?: string[] | null
 }
 
 export type StoreProductSpec = {

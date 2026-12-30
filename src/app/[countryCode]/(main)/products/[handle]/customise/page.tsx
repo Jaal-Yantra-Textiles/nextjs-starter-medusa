@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { getProductSpec } from "@lib/data/product-spec"
+import { getRequestSettings } from "@lib/data/buying-requests"
 import CustomiseForm from "@modules/products/templates/customise/customise-form"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -59,7 +60,7 @@ export default async function CustomiseProductPage(props: Props) {
     notFound()
   }
 
-  const { spec } = await getProductSpec(product.id)
+  const [{ spec }, requests] = await Promise.all([getProductSpec(product.id), getRequestSettings()])
 
   // A product with no spec, or one whose partner has stopped taking the work,
   // has nothing to configure. 404 rather than an empty configurator — the page
@@ -86,6 +87,7 @@ export default async function CustomiseProductPage(props: Props) {
         product={product}
         spec={spec}
         images={product.images ?? []}
+        takesRequests={requests.enabled}
       />
     </>
   )

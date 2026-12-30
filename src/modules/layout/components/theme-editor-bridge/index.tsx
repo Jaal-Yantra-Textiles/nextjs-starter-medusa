@@ -513,6 +513,8 @@ export default function ThemeEditorBridge() {
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent<ThemeEditorMessage>) => {
+      // Only the editor this page is framed in: any other window can post too.
+      if (window.parent === window || event.source !== window.parent) return
       const msg = event.data
       if (!msg || typeof msg !== "object" || !("type" in msg)) return
 

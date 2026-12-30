@@ -1,6 +1,7 @@
 "use client"
 
 import { Button, Heading, Text } from "@medusajs/ui"
+import { priceNote, type PriceNote } from "@lib/util/brief-price-note"
 import { useEffect, useRef, useState, useTransition } from "react"
 
 import {
@@ -13,6 +14,8 @@ import {
   type BriefView,
   type SaveBriefInput,
 } from "@lib/data/briefs"
+import FileDrop from "@modules/common/components/file-drop"
+import { AnswerValue, ChoiceOptions, ColoursField } from "./answer-fields"
 import { isLeftOut, money, onceLine, questionForStyles, range, stepDays, stepMakers, stepRange } from "./format"
 import { LightboxProvider, useLightbox } from "./lightbox"
 import PathGraph from "./path-graph"
@@ -84,7 +87,7 @@ function BriefPage({
   const [screen, setScreen] = useState<Screen>(() => firstScreen(initial, layout))
   const [answers, setAnswers] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
-      initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" ? [] : "")])
+      initial.questions.map((q) => [q.key, q.answer ?? (q.kind === "multi_choice" || q.kind === "file" || q.kind === "colours" ? [] : "")])
     )
   )
   // The product layout shows one style at a time, our pick (the first) unless
@@ -241,12 +244,12 @@ function BriefPage({
                 onToggleStep={toggleStep}
                 onPickChoice={pickChoice}
               />
-              <PriceFaq option={shown} disclaimer={brief.estimate_disclaimer} />
+              <PriceFaq note={priceNote(brief)} option={shown} disclaimer={brief.estimate_disclaimer} />
               <StoryBox option={shown} link={{ token, countryCode }} />
             </div>
             {/* The totals stay in view while she adds or removes extras. */}
             <aside className="flex flex-col gap-4 lg:sticky lg:top-24" data-testid="making-summary">
-              <MakingSummary option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
+              <MakingSummary note={priceNote(brief)} option={shown} quantity={Number(answers.quantity) || shown.estimate.quantity || null} fxLine={fxLine} />
               {/* Her date against the making time, only once she has given one. */}
               {shown.timeline?.deadline && <TimelineBox option={shown} />}
               <NextSteps />
@@ -310,7 +313,7 @@ function BriefPage({
                 </ol>
                 <StoryBox option={o} link={{ token, countryCode }} />
                 <TimelineBox option={o} />
-                <EstimateBox option={o} compact fxLine={fxLine} />
+                <EstimateBox note={priceNote(brief)} option={o} compact fxLine={fxLine} />
               </>
             )}
           />
@@ -326,6 +329,7 @@ function BriefPage({
                 key={q.id}
                 q={q}
                 value={answers[q.key]}
+                quantity={answers.quantity}
                 disabled={!editable || pending}
                 onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
                 upload={{ token, countryCode, onUploaded }}
@@ -396,7 +400,9 @@ function Header({ brief }: { brief: BriefView }) {
 function Welcome({ brief, onStart }: { brief: BriefView; onStart: () => void }) {
   const workshops = new Set(brief.options.flatMap((o) => o.steps.flatMap((s) => s.choices.map((c) => c.partner.id))))
   const steps = [
-    { n: 1, title: "Choose a style", body: `${brief.options.length} ways your piece could be made.` },
+    brief.options.length === 1
+      ? { n: 1, title: "See your piece", body: "The style we suggest for you, and how it is made." }
+      : { n: 1, title: "Choose a style", body: `${brief.options.length} ways your piece could be made.` },
     { n: 2, title: "Meet the workshops", body: `${workshops.size} workshops, with work they've made before. Pick who makes what.` },
     { n: 3, title: "Tell us the details", body: "Quantity, size, colours, artwork and when you need it." },
     {
@@ -727,7 +733,7 @@ function TimelineBox({ option }: { option: BriefOption }) {
   )
 }
 
-function EstimateBox({ option, compact = false, fxLine = null }: { option: BriefOption; compact?: boolean; fxLine?: string | null }) {
+function EstimateBox({ option, note, compact = false, fxLine = null }: { option: BriefOption; note: PriceNote; compact?: boolean; fxLine?: string | null }) {
   const e = option.estimate
   return (
     <div className={`rounded-md bg-ui-bg-subtle p-4 ${compact ? "mt-4" : ""}`} data-testid="option-estimate">
@@ -750,7 +756,7 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
         <Text className="text-ui-fg-subtle">No figure yet. We'll confirm with the workshops.</Text>
       )}
       {e.pending_steps.length > 0 && <Text className="text-ui-fg-subtle">Still to confirm: {e.pending_steps.join(", ")}</Text>}
-      <Text className="text-ui-fg-muted text-small-regular mt-1">Freight and taxes not included.</Text>
+      <Text className="text-ui-fg-muted text-small-regular mt-1" data-testid="price-note">{note.short}</Text>
       {fxLine && <Text className="text-ui-fg-muted text-small-regular">{fxLine}</Text>}
     </div>
   )
@@ -761,7 +767,7 @@ function EstimateBox({ option, compact = false, fxLine = null }: { option: Brief
  * her whole order (her quantity, saved or not yet), and how long the making
  * takes once samples are approved. Extras count only when added.
  */
-function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quantity: number | null; fxLine: string | null }) {
+function MakingSummary({ option, note, quantity, fxLine }: { option: BriefOption; note: PriceNote; quantity: number | null; fxLine: string | null }) {
   const e = option.estimate
   const counted = option.steps.filter((s) => !isLeftOut(s))
   const days = counted.map((s) => stepDays(s))
@@ -799,7 +805,7 @@ function MakingSummary({ option, quantity, fxLine }: { option: BriefOption; quan
         <Text className="text-small-semi">{knownDays != null ? `about ${knownDays} day${knownDays === 1 ? "" : "s"}` : "we'll confirm"}</Text>
       </div>
       <Text className="text-xsmall-regular text-ui-fg-muted">
-        Estimate, not a confirmed price. Freight and taxes not included; making time starts once you approve the sample.
+        Estimate, not a confirmed price. {note.clause}; making time starts once you approve the sample.
         {fxLine ? ` ${fxLine}` : ""}
       </Text>
     </div>
@@ -815,7 +821,7 @@ const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day:
  * share (yarn by weight at the rate we track), the base piece, and the hand
  * work on top (days at a day rate). Shares of the estimate, never added to it.
  */
-function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: string }) {
+function PriceFaq({ option, note, disclaimer }: { option: BriefOption; note: PriceNote; disclaimer: string }) {
   const e = option.estimate
   const counted = option.steps.filter((s) => !isLeftOut(s))
   const rows: { label: string; detail?: string; low: number; high: number; fibre?: boolean }[] = []
@@ -914,7 +920,7 @@ function PriceFaq({ option, disclaimer }: { option: BriefOption; disclaimer: str
           <span className="text-ui-fg-muted group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span>
         </summary>
         <Text className="mt-2 text-small-regular text-ui-fg-subtle">
-          {disclaimer} Freight and taxes are added when we confirm.
+          {disclaimer} {note.final}
         </Text>
       </details>
     </section>
@@ -1019,7 +1025,7 @@ function Summary({
           </ul>
           <StoryBox option={o} link={link} />
           <TimelineBox option={o} />
-          <EstimateBox option={o} compact fxLine={fxLine} />
+          <EstimateBox note={priceNote(brief)} option={o} compact fxLine={fxLine} />
         </>
         )}
       />
@@ -1033,11 +1039,7 @@ function Summary({
               <div key={q.id} className="contents">
                 <dt className="text-ui-fg-subtle">{q.label}</dt>
                 <dd className="text-ui-fg-base break-words">
-                  {q.kind === "file"
-                    ? (q.answer as BriefFile[]).map((f) => f.name).join(", ")
-                    : Array.isArray(q.answer)
-                      ? q.answer.join(", ")
-                      : String(q.answer)}
+                  <AnswerValue q={q} />
                 </dd>
               </div>
             ))}
@@ -1289,12 +1291,15 @@ function Nav({
 function QuestionField({
   q,
   value,
+  quantity,
   disabled,
   onChange,
   upload,
 }: {
   q: BriefQuestion
   value: unknown
+  /** Her quantity answer: the colours are counted against it. */
+  quantity: unknown
   disabled: boolean
   onChange: (v: unknown) => void
   upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
@@ -1302,13 +1307,15 @@ function QuestionField({
   if (q.kind === "file") {
     return <FileField q={q} files={(Array.isArray(value) ? value : []) as BriefFile[]} disabled={disabled} onChange={onChange} upload={upload} />
   }
+  if (q.kind === "colours") {
+    return <ColoursField q={q} value={value} quantity={quantity} disabled={disabled} onChange={onChange} />
+  }
   const id = `q-${q.key}`
   const input = "w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-2 text-base-regular disabled:opacity-70"
   const help = q.help ? <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text> : null
   const star = q.required ? <span className="text-ui-fg-error"> *</span> : null
 
   if (q.kind === "multi_choice" || q.kind === "choice") {
-    const current = q.kind === "multi_choice" ? (Array.isArray(value) ? (value as string[]) : []) : (value as string)
     return (
       <fieldset className="flex flex-col gap-1">
         <legend className="text-base-semi mb-1">
@@ -1316,30 +1323,7 @@ function QuestionField({
           {star}
         </legend>
         {help}
-        <div className="flex flex-wrap gap-2 mt-1">
-          {(q.options ?? []).map((opt) => {
-            const on = q.kind === "multi_choice" ? (current as string[]).includes(opt) : current === opt
-            return (
-              <button
-                key={opt}
-                type="button"
-                disabled={disabled}
-                aria-pressed={on}
-                onClick={() => {
-                  if (q.kind === "multi_choice") {
-                    const list = current as string[]
-                    onChange(on ? list.filter((x) => x !== opt) : [...list, opt])
-                  } else onChange(on ? "" : opt)
-                }}
-                className={`rounded-full border px-3 py-1 text-small-regular ${
-                  on ? "border-ui-border-interactive bg-ui-bg-highlight" : "border-ui-border-base"
-                }`}
-              >
-                {opt}
-              </button>
-            )
-          })}
-        </div>
+        <ChoiceOptions q={q} value={value} disabled={disabled} onChange={onChange} />
       </fieldset>
     )
   }
@@ -1384,91 +1368,35 @@ function FileField({
   onChange: (v: unknown) => void
   upload: { token: string; countryCode: string; onUploaded: (b: BriefView) => void }
 }) {
-  const [busy, setBusy] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-
-  const send = async (list: FileList | null) => {
-    if (!list?.length) return
-    setErr(null)
-    for (const file of Array.from(list)) {
-      if (file.size > 10 * 1024 * 1024) {
-        setErr(`${file.name} is over 10 MB.`)
-        continue
-      }
-      setBusy(file.name)
-      const fd = new FormData()
-      fd.append("file", file)
-      fd.append("question_key", q.key)
-      fd.append("country", upload.countryCode)
-      try {
-        const res = await fetch(`/api/briefs/${encodeURIComponent(upload.token)}/files`, { method: "POST", body: fd })
-        const json = await res.json()
-        if (!res.ok || !json.brief) setErr(json.message || `Could not upload ${file.name}.`)
-        else upload.onUploaded(json.brief as BriefView)
-      } catch {
-        setErr(`Could not upload ${file.name}.`)
-      }
+  const send = async (file: File): Promise<string | null> => {
+    const fd = new FormData()
+    fd.append("file", file)
+    fd.append("question_key", q.key)
+    fd.append("country", upload.countryCode)
+    try {
+      const res = await fetch(`/api/briefs/${encodeURIComponent(upload.token)}/files`, { method: "POST", body: fd })
+      const json: any = await res.json()
+      if (!res.ok || !json.brief) return json.message || `Could not upload ${file.name}.`
+      upload.onUploaded(json.brief as BriefView)
+      return null
+    } catch {
+      return `Could not upload ${file.name}.`
     }
-    setBusy(null)
   }
 
   return (
     <div className="flex flex-col gap-1" data-testid="brief-file-field">
       <span className="text-base-semi">{q.label}</span>
       {q.help && <Text className="text-small-regular text-ui-fg-muted">{q.help}</Text>}
-      <label
-        className={`mt-1 flex flex-col items-center justify-center rounded-md border-2 border-dashed border-ui-border-strong px-4 py-6 text-center ${
-          disabled || busy ? "opacity-60" : "cursor-pointer hover:border-ui-border-interactive"
-        }`}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault()
-          if (!disabled && !busy) send(e.dataTransfer.files)
-        }}
-      >
-        <input
-          type="file"
-          className="hidden"
-          multiple
-          accept="image/*,application/pdf"
-          disabled={disabled || !!busy}
-          onChange={(e) => {
-            send(e.target.files)
-            e.target.value = ""
-          }}
-          data-testid="brief-file-input"
-        />
-        <Text className="text-ui-fg-base">{busy ? `Uploading ${busy}…` : "Drop files here or click to choose"}</Text>
-        <Text className="text-small-regular text-ui-fg-muted">Images or PDF, up to 10 MB each</Text>
-      </label>
-      {err && <Text className="text-small-regular text-ui-fg-error">{err}</Text>}
-      {files.length > 0 && (
-        <ul className="flex flex-wrap gap-2 mt-2" data-testid="brief-files">
-          {files.map((f) => (
-            <li key={f.url} className="flex items-center gap-2 rounded-md border border-ui-border-base p-2">
-              {f.type.startsWith("image/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={f.url} alt="" className="h-10 w-10 object-cover rounded" />
-              ) : (
-                <span className="h-10 w-10 flex items-center justify-center rounded bg-ui-bg-subtle text-small-semi">PDF</span>
-              )}
-              <a href={f.url} target="_blank" rel="noreferrer" className="text-small-regular underline max-w-[12rem] truncate">
-                {f.name}
-              </a>
-              {!disabled && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${f.name}`}
-                  className="text-ui-fg-muted hover:text-ui-fg-error px-1"
-                  onClick={() => onChange(files.filter((x) => x.url !== f.url))}
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <FileDrop
+        files={files}
+        disabled={disabled}
+        max={10}
+        svg
+        onFile={send}
+        onRemove={(f) => onChange(files.filter((x) => x.url !== f.url))}
+        testId="brief-file"
+      />
     </div>
   )
 }

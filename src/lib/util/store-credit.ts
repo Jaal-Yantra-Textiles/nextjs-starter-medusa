@@ -261,6 +261,16 @@ export const creditOnTotals = (totals: {
   credit_line_total?: number | null
 } | null | undefined): number => round2(Math.max(0, n(totals?.credit_line_total)))
 
+/** PURE: the buying request deposit among the credit lines (#2984). */
+export const requestDepositOn = (totals: {
+  credit_lines?: { reference?: string | null; amount?: unknown }[] | null
+} | null | undefined): number =>
+  round2(
+    (totals?.credit_lines ?? [])
+      .filter((l) => l?.reference === "enquiry-deposit")
+      .reduce((sum, l) => sum + Math.max(0, n(l.amount)), 0)
+  )
+
 /**
  * PURE: the order is fully covered by store credit, so there is nothing to
  * pay and no payment method to choose. Only true when credit is what brought

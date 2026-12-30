@@ -10,6 +10,7 @@ import {
   addMadeToSpecToCart,
   type StoreProductSpec,
 } from "@lib/data/product-spec"
+import EnquireB2b from "@modules/products/components/enquire-b2b"
 import SpecChoices from "@modules/products/components/production-spec/spec-choices"
 import {
   blockedGroups,
@@ -35,9 +36,10 @@ type Props = {
   product: HttpTypes.StoreProduct
   spec: StoreProductSpec
   images: HttpTypes.StoreProductImage[]
+  takesRequests?: boolean
 }
 
-const CustomiseForm = ({ product, spec, images }: Props) => {
+const CustomiseForm = ({ product, spec, images, takesRequests }: Props) => {
   const router = useRouter()
   const countryCode = useParams().countryCode as string
 
@@ -200,6 +202,14 @@ const CustomiseForm = ({ product, spec, images }: Props) => {
             >
               {leadTime}
             </Text>
+          )}
+          {takesRequests && (
+            <EnquireB2b
+              product={product}
+              variant={product.variants?.find((v) => v.id === variantId)}
+              spec={spec}
+              choices={choices}
+            />
           )}
         </div>
       </div>

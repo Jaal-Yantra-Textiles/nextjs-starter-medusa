@@ -1,6 +1,6 @@
 "use server"
 
-import { sdk } from "@lib/config"
+import { jytFetch } from "@lib/util/jyt-main"
 
 /**
  * A quote brief (#2608): options, the workshops per step, live ESTIMATES and
@@ -147,8 +147,10 @@ export type BriefQuestion = {
   key: string
   label: string
   help: string | null
-  kind: "text" | "long_text" | "number" | "choice" | "multi_choice" | "date" | "boolean" | "link" | "file"
+  kind: "text" | "long_text" | "number" | "choice" | "multi_choice" | "colours" | "date" | "boolean" | "link" | "file"
   options: string[] | null
+  /** choice / multi_choice: a note per pick, and an "Other" of her own. */
+  allow_custom?: boolean
   required: boolean
   /** Only these styles ask it; null = every style (#2608: a ready style asks only quantity). */
   option_ids?: string[] | null
@@ -176,6 +178,8 @@ export type BriefView = {
   fx: BriefFx
   sample_quantity: number | null
   sample_days: number | null
+  /** The prices include delivery. Absent on an older backend. */
+  delivery_included?: boolean
   submitted_at: string | null
   expires_at: string | null
   estimate_disclaimer: string
@@ -189,7 +193,7 @@ export type BriefView = {
 /** `country` is the page's /<country>/ segment: it picks the estimate currency. */
 export const retrieveBrief = async (token: string, country: string): Promise<BriefView | null> => {
   try {
-    const { brief } = await sdk.client.fetch<{ brief: BriefView }>(
+    const { brief } = await jytFetch<{ brief: BriefView }>(
       `/store/b2b/briefs/${encodeURIComponent(token)}`,
       { method: "GET", query: { country }, cache: "no-store" }
     )
@@ -218,7 +222,7 @@ export const saveBrief = async (
   input: SaveBriefInput
 ): Promise<{ brief: BriefView | null; error: string | null }> => {
   try {
-    const { brief } = await sdk.client.fetch<{ brief: BriefView }>(
+    const { brief } = await jytFetch<{ brief: BriefView }>(
       `/store/b2b/briefs/${encodeURIComponent(token)}`,
       { method: "POST", body: input, query: { country }, cache: "no-store" }
     )

@@ -1,3 +1,4 @@
+import { jsonForScript } from "@lib/util/safe-html"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
@@ -62,7 +63,7 @@ export default async function CategoryTemplate({
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonForScript(breadcrumbLd) }}
       />
       <RefinementList sortBy={sort} data-testid="sort-by-container" />
       <div className="w-full">

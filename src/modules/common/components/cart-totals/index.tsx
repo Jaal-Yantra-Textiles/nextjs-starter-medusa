@@ -1,7 +1,7 @@
 "use client"
 
 import { convertToLocale } from "@lib/util/money"
-import { creditOnTotals } from "@lib/util/store-credit"
+import { creditOnTotals, requestDepositOn } from "@lib/util/store-credit"
 import React from "react"
 
 type CartTotalsProps = {
@@ -15,6 +15,7 @@ type CartTotalsProps = {
     discount_subtotal?: number | null
     /** Store credit on the cart or order. `total` already has it taken off. */
     credit_line_total?: number | null
+    credit_lines?: { reference?: string | null; amount?: unknown }[] | null
   }
   /** What to call the last line once store credit is on it. */
   afterCreditLabel?: string
@@ -33,7 +34,10 @@ const CartTotals: React.FC<CartTotalsProps> = ({
     discount_subtotal,
   } = totals
   // `total` already has the credit taken off; this is only the line for it.
-  const storeCredit = creditOnTotals(totals)
+  const credit = creditOnTotals(totals)
+  // Part of it can be a buying request's deposit (#2984): money already paid.
+  const deposit = Math.min(credit, requestDepositOn(totals))
+  const storeCredit = Math.round((credit - deposit) * 100) / 100
 
   return (
     <div>
@@ -72,6 +76,14 @@ const CartTotals: React.FC<CartTotalsProps> = ({
             {convertToLocale({ amount: tax_total ?? 0, currency_code })}
           </span>
         </div>
+        {deposit > 0 && (
+          <div className="flex items-center justify-between">
+            <span>Deposit already paid</span>
+            <span className="text-ui-fg-interactive" data-testid="cart-request-deposit" data-value={deposit}>
+              - {convertToLocale({ amount: deposit, currency_code })}
+            </span>
+          </div>
+        )}
         {storeCredit > 0 && (
           <div className="flex items-center justify-between">
             <span>Store credit</span>
@@ -87,7 +99,7 @@ const CartTotals: React.FC<CartTotalsProps> = ({
       </div>
       <div className="h-px w-full border-b border-gray-200 my-4" />
       <div className="flex items-center justify-between text-ui-fg-base mb-2 txt-medium ">
-        <span>{storeCredit > 0 ? afterCreditLabel : "Total"}</span>
+        <span>{credit > 0 ? afterCreditLabel : "Total"}</span>
         <span
           className="txt-xlarge-plus"
           data-testid="cart-total"
