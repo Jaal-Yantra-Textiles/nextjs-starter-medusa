@@ -29,6 +29,11 @@ a.shell-ed-logo { font-size: var(--sh-logo-wordmark, clamp(1.875rem, 1.2rem + 3v
 [data-sh-shrink="true"][data-sh-scrolled="true"] [data-testid="nav-store-link"], [data-sh-shrink="true"][data-sh-scrolled="true"] .sh-logo { font-size: min(var(--sh-logo-text, 1.25rem), 1.375rem) !important; transition: font-size 260ms ease; }
 [data-sh-transparent="true"]:not([data-sh-scrolled="true"]) header { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 
+/* the phone's floating bottom menu: clear of the home bar, square or round like
+   the store's buttons, and the foot of the page stays readable above it */
+.sh-bottom-bar { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: var(--sh-radius-button, 0px); }
+@media (max-width: 1023px) { body:has([data-sh-bottom-bar]) footer { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+
 /* mega menu panel */
 .sh-mega-panel { transform-origin: top center; }
 .sh-mega-panel[data-open="false"] { opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; }
