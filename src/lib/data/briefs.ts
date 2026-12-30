@@ -1,5 +1,6 @@
 "use server"
 
+import { isRefusal, type SaveResult } from "@lib/util/brief-save"
 import { jytFetch } from "@lib/util/jyt-main"
 
 /**
@@ -279,14 +280,15 @@ export const saveBrief = async (
   token: string,
   country: string,
   input: SaveBriefInput
-): Promise<{ brief: BriefView | null; error: string | null }> => {
+): Promise<SaveResult<BriefView>> => {
   try {
     const { brief } = await jytFetch<{ brief: BriefView }>(
       `/store/b2b/briefs/${encodeURIComponent(token)}`,
       { method: "POST", body: input, query: { country }, cache: "no-store" }
     )
-    return { brief, error: null }
+    return { brief, error: null, refused: false }
   } catch (e: any) {
-    return { brief: null, error: e?.message || "Could not save. Please try again." }
+    const refused = isRefusal(e?.status)
+    return { brief: null, error: (refused && e?.message) || "Could not save. Please try again.", refused }
   }
 }

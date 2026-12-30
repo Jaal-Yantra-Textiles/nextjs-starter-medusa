@@ -106,7 +106,7 @@ jobs:
         with:
           node-version: 24
       - name: Request, photo and brief answer tests
-        run: node --test src/lib/util/request-list.test.ts src/lib/util/photo.test.ts src/lib/util/brief-answers.test.ts src/lib/util/brief-price-note.test.ts src/lib/util/brief-order.test.ts
+        run: node --test src/lib/util/request-list.test.ts src/lib/util/photo.test.ts src/lib/util/brief-answers.test.ts src/lib/util/brief-price-note.test.ts src/lib/util/brief-order.test.ts src/lib/util/brief-save.test.ts
 
   # The shell drawing's style engine (jyt#3033): every value checked, nothing
   # leaks into a store's CSS; the font sheet only serves our own font files.
