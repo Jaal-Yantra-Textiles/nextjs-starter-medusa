@@ -1,8 +1,10 @@
 "use client"
 
-import { Text } from "@medusajs/ui"
+import { DatePicker, Text } from "@medusajs/ui"
+import { useState } from "react"
 
 import type { BriefFile, BriefQuestion, BriefView } from "@lib/data/briefs"
+import { dayText, readDay } from "@lib/util/brief-date"
 import FileDrop from "@modules/common/components/file-drop"
 import { ChoiceOptions, ColoursField } from "./answer-fields"
 
@@ -58,18 +60,42 @@ export function QuestionField({
         <textarea id={id} rows={3} className={input} disabled={disabled} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
       ) : q.kind === "boolean" ? (
         <input id={id} type="checkbox" disabled={disabled} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+      ) : q.kind === "date" ? (
+        <DateField label={q.label} value={value} disabled={disabled} onChange={onChange} />
       ) : (
         <input
           id={id}
           className={input}
           disabled={disabled}
-          type={q.kind === "number" ? "number" : q.kind === "date" ? "date" : q.kind === "link" ? "url" : "text"}
+          type={q.kind === "number" ? "number" : q.kind === "link" ? "url" : "text"}
           min={q.kind === "number" ? 1 : undefined}
           value={String(value ?? "")}
           onChange={(e) => onChange(q.kind === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value)}
         />
       )}
     </div>
+  )
+}
+
+/** Medusa's calendar. While she types a year ("2", "20", "202") the day is still in the past: kept here, not saved. */
+function DateField({ label, value, disabled, onChange }: { label: string; value: unknown; disabled: boolean; onChange: (v: unknown) => void }) {
+  const [day, setDay] = useState<Date | null>(() => readDay(value))
+  const [today] = useState(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  })
+  return (
+    <DatePicker
+      aria-label={label}
+      value={day}
+      minValue={today}
+      isDisabled={disabled}
+      onChange={(next) => {
+        setDay(next)
+        if (!next) onChange(null)
+        else if (next >= today) onChange(dayText(next))
+      }}
+    />
   )
 }
 
