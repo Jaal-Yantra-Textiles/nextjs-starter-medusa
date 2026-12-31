@@ -145,6 +145,8 @@ export default function PartsPage({
     const ok = await submit({
       answers: Object.fromEntries(asked.map((q) => [q.key, toSave(q, latest.current[q.key])])),
       selected_option_ids: [option.id],
+      // Taken now: saving the last choices first may bring prices nobody has read yet.
+      price_version: brief.price_version,
     })
     setSending(false)
     if (ok) onSent()

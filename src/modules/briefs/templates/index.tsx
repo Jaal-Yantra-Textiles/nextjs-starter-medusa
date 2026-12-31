@@ -375,7 +375,7 @@ function BriefPage({
           <Nav
             pending={pending}
             back={() => go(product ? "making" : "details")}
-            next={() => persist({ submit: true }, "status")}
+            next={() => persist({ submit: true, price_version: brief.price_version }, "status")}
             nextLabel={brief.submitted_at ? "Send changes" : "Send my brief"}
           />
         </Panel>
